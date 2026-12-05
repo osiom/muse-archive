@@ -4,7 +4,8 @@ _Shared rules: `../AGENTS.md` (gh/). Read it if it isn't in your context._
 
 cocoex's public **campaign archive**: markdown campaigns → a JSON index + static record
 pages, shown through a WebGL globe (the "wow" view) and a grid/list (find/scan). No
-backend, no database, no auth. Deploys to GitHub Pages (`vithana7.github.io/museobservatory/`)
+backend, no database, no auth. Repo `osiom/muse-archive` (was `vithana7/museobservatory`; the old
+URL redirects). Deploys to GitHub Pages at **archive.cocoex.xyz** (custom domain, site root)
 via `.github/workflows/deploy.yml` on push to `main`.
 
 ## Always-on constraints

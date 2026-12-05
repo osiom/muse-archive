@@ -7,7 +7,9 @@
 
 ## 2026-12-05 — After-event records, site audit, intro caption, process band (Memo + Claude)
 
-Branch `content/s003-after-event`. Content, a site audit's fixes, and two layer-4 redesigns.
+Branch `content/s003-after-event`, published 2026-12-05 as `0695ae6` (fast-forwarded onto
+`main`, deployed to archive.cocoex.xyz). Content, a site audit's fixes, and layer-4 redesigns.
+The repo now lives at `osiom/muse-archive` (moved from `vithana7/museobservatory`).
 
 - **C-1 · Stardust 002 + 003 after-event records.** S002 title is *Practicing Futures* (poster
   spelling); its ~€400 went straight to Terra Nuda, so `transferred` is empty. S003 is *History of
@@ -501,7 +503,7 @@ Closing out the open A-4 / G-C questions and adding a build-time XSS guard.
   Verify in BOTH Safari (Memo eyeballs) and headless Chrome. This is a one-off cross-browser
   correctness fix, NOT a reopening of the frozen globe device-polish (G-D still holds).
 
-- **DEPLOY-1 · GitHub Pages via Actions; base is conditional for the project subpath.** The
+- **DEPLOY-1 · GitHub Pages via Actions; base is conditional for the project subpath.** *Now served from the custom-domain root (archive.cocoex.xyz, base `/`); the workflow no longer sets `GITHUB_PAGES`, so the subpath branch is dormant. Repo moved to `osiom/muse-archive`.* The
   site deploys to `vithana7.github.io/museobservatory/` through a GitHub Actions workflow
   (`.github/workflows/deploy.yml`: `npm ci` → `npm test` → `npm run build` → deploy `dist/`).
   Vite `base` is `/museobservatory/` when `GITHUB_PAGES=1` (the workflow sets it) and `/`

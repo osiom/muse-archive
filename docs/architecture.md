@@ -150,9 +150,11 @@ The build is static-output, so there is no runtime backend to host: `vite build`
 markdown pipeline at build time and emits `dist/` (HTML/JS/CSS + `campaigns.json` + record
 pages). A GitHub Actions workflow (`.github/workflows/deploy.yml`) runs `npm ci` → `npm test`
 → `npm run build` → deploys `dist/` to GitHub Pages on every push to `main`. The site lives
-at `vithana7.github.io/museobservatory/`.
+at **archive.cocoex.xyz** (custom domain via `public/CNAME`, served from the site root); the
+repo is `osiom/muse-archive` (moved from `vithana7/museobservatory`, which redirects).
 
-Because it deploys under a **project subpath**, Vite's `base` is conditional —
+Vite's `base` is conditional (kept from the old project-subpath deploy; dormant now that the
+custom domain serves from the root) —
 `/museobservatory/` when the workflow sets `GITHUB_PAGES=1`, `/` for local dev and the
 custom domain. Paths Vite can't rewrite (they live in JSON/JS, not HTML) are re-rooted at
 runtime against `import.meta.env.BASE_URL`; the record-page template takes `base` threaded
