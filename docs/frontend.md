@@ -8,7 +8,7 @@
 
 ## Scope
 
-The frontend is everything the browser runs: a one-time **landing intro** (globe visitors
+The frontend is everything the browser runs: a small **globe caption** (globe visitors
 only), the WebGL globe (the "wow" view), the grid/list (the find/scan peer), and the
 generated static record pages. It consumes one payload — `campaigns.json` — and nothing
 else. No framework, no router, no server calls beyond that one fetch.
@@ -29,20 +29,21 @@ campaigns.json ──fetch──► observatory.js (orchestrator)
 | `gl-matrix` (only client dep) | globe math | **Justified.** Tiny, math-only. Scratch objects reused per-frame to avoid GC stutter (`globe.js` animate loop). |
 | WebGL2 + custom shaders | `globe*.js`, `tile-atlas.js` | **The structural risk.** Ported from reactbits InfiniteMenu; carries the 42-vertex ceiling (below) and a long device-fight history (frozen per G-D). |
 
-## The landing intro (globe visitors only)
+## The globe caption (globe visitors only)
 
-`#observatory-landing` (`.landing`, `hidden` by default in `index.html`) is a one-time
-overlay — cocoex wordmark · "The Muse Archive" · beam · a one-line lede · three
-how-it-works steps (Explore the globe / Follow the seven muses / Read the impact) · an
-**Explore** button — in the same cosmic-black + Canela + muse-beam idiom as the rest of the
-page. `showLanding()` (`observatory.js`) reveals it and wires Explore → dismiss (adds
-`.is-dismissed`, re-hides on `transitionend` + a 700 ms fallback; Escape also dismisses).
+The full-screen intro overlay was retired on 2026-12-05 (decision UX-3). The globe now shows at
+once, with `#observatory-caption` (`.globe-caption`, `hidden` + `aria-hidden` in `index.html`): a
+Space Mono label "Muse Archive", one Canela line ("Every campaign cocoex has set in motion."), and a
+Space Mono hint ("Drag to turn · tap/click a disc to open", switched by `(hover: hover)`). It sits
+bottom-left on desktop and centred just above the Filter/List pill row on mobile (≤767px), with a
+soft dark text-shadow instead of a box so drifting discs can't swallow it.
 
-It is shown **only to globe visitors**: `showLanding()` is called in `maybeInitGlobe()`
-*after* the `prefersReduced || !canWebGL2` guard returns, so reduced-motion / no-WebGL2
-list-only visitors never see it (the list is self-explanatory — A-4). The globe boot's
-scroll-lock is made conditional on the landing being hidden, so the intro owns the viewport
-until Explore. `hidden` by default keeps no-JS + list-only paths from flashing it.
+`initCaption()` (`observatory.js`) is called in `maybeInitGlobe()` after the
+`prefersReduced || !canWebGL2` return, so list-only visitors never see it (the list is the
+accessible view; A-4). It fades on the first `pointerdown` / `wheel` / `keydown` and is skipped
+(and the hash dropped) when arriving via "← Archive" (`#archive`). The globe's scroll-lock is now
+unconditional. Space Mono is self-hosted (`public/assets/fonts/SpaceMono-Regular.woff`, Latin
+subset, OFL licence alongside), never Google Fonts.
 
 ## How the globe actually works
 
@@ -150,8 +151,8 @@ the experience and the rail is naturally absent (`maybeInitGlobe`).
 
 **Solid.** The control rail is two always-visible pills; filters + the view toggle landed:
 
-1. **Two control pills — Filter + List** (left rail on desktop; a bottom-centred horizontal
-   row on mobile). The List pill flips globe↔list (G-C) in one tap — always reachable, no menu
+1. **Two control pills — Filter + List**, a bottom-centred horizontal row on every screen, in
+   black glass with Space Mono labels (V-13); the facet panel opens upward, centred. The List pill flips globe↔list (G-C) in one tap — always reachable, no menu
    to open. (An interim coin-split menu was tried and retired; see the 2026-06-25 decision.)
 2. **Filters** — the Filter pill opens a facet panel (Muse / comet-collab / Status chips + a
    Place regex box), styled as a scaled-down echo of the list page (off-white brand card);
@@ -161,7 +162,8 @@ the experience and the rail is naturally absent (`maybeInitGlobe`).
    the draggable zoom slider was retired (it duplicated the gestures and cluttered the rail).
 4. **Full-page navigation tears state.** Record pages are separate static HTML — a comet-style
    **two-column editorial** (header: muse crest · eyebrow band · big uppercase title · muse rule;
-   then a centred lede; then facts beside numbered process steps), a **full-bleed hero band** with
+   then a centred lede; then the facts block (Muse glass: filled with the Muse colour, grain + sheen, text flipped per Muse for contrast, one entry per line, V-12), centred; then the **process band**, a full-bleed loop of
+   the hand-drawn cocoex.xyz process icons with number, step and one line, V-11), a **full-bleed hero band** with
    per-campaign `heroFocus` crop + scroll parallax, the swipeable photo slideshow, and the cocoex
    footer (V-9/V-10b; small inlined scripts drive the slideshow + parallax). Its top-left back
    control reads **"← Archive"** (the beam pill), matching the public name. Clicking "Explore" is a

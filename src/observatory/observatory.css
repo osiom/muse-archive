@@ -448,59 +448,65 @@ body.list-only .observatory-list-link::after {
   background-size: 150px 150px;
 }
 
-/* ── control pills: drifting randomised muse colours. A soft sweep of muse hexes, slowly
-      drifting; per-pill random delay/duration (set in JS, initPillColours) so they never sync
-      up. The frost is lightened so the colour reads while the white labels stay legible. ── */
+/* ── control pills: BLACK GLASS (2026-12-05, Memo chose option B) ────────────────────────────
+   The back face of the cocoex.xyz Muse discs (cocoex-website src/styles/muse.css
+   .muse-orbit-face--back .muse-orbit-disc): a black radial with a soft top sheen, a pressed-in
+   inner shadow, a hairline inner ring and the same film grain (screen-blended so it shows on
+   black). Replaced the drifting muse-gradient glass, which read muddy under its dark frost. */
 .filter-pill .pill-glass,
 .view-pill .pill-glass {
-  /* per-pill muse blend: --m1/--m2/--m3 are picked in JS (initPillColours) from a SHUFFLED
-     palette, windowed so the two pills span cools + warms. Fallback = a cool/warm mix if JS
-     hasn't run yet. */
+  animation: none;
   background:
-    linear-gradient(160deg,
-      var(--m1, var(--lunes)), var(--m2, var(--shukra)),
-      var(--m3, var(--rabu)), var(--m1, var(--lunes)));
-  background-size: 220% 220%;
-  animation: muse-drift 22s ease-in-out infinite;
+    radial-gradient(ellipse 90% 70% at 50% 15%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(circle at 50% 40%, #1d1d1d 0%, #000 100%);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    inset 0 4px 10px rgba(0, 0, 0, 0.75),
+    inset 0 -3px 8px rgba(255, 255, 255, 0.06);
 }
-/* MATTE black overlay: no white top-sheen (shine), a deeper near-black frost so the muse colour
-   reads muted under glass rather than glossy. The .pill-glass::after grain supplies the matte tooth. */
 .filter-pill .pill-glass::before,
 .view-pill .pill-glass::before {
-  background: linear-gradient(180deg, rgba(13, 13, 13, 0.52) 0%, rgba(13, 13, 13, 0.62) 100%);
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  transition: box-shadow 0.2s var(--ease-out);
 }
-/* Filter pressed/open → solid matte black (label stays white); reverts to the muse glass on close. */
-.filter-pill[aria-expanded="true"] .pill-glass {
-  background: #0d0d0d;       /* brand ink */
-  animation: none;
+.filter-pill .pill-glass::after,
+.view-pill .pill-glass::after {
+  mix-blend-mode: screen;
+  opacity: 0.13;
 }
-.filter-pill[aria-expanded="true"] .pill-glass::before {
-  background: linear-gradient(180deg, rgba(13, 13, 13, 0.55), rgba(13, 13, 13, 0.7));
+/* hover / open: the hairline ring brightens (no colour shift, the glass stays black) */
+@media (hover: hover) and (pointer: fine) {
+  .filter-pill:hover .pill-glass::before,
+  .view-pill:hover .pill-glass::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); }
 }
-@keyframes muse-drift {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+.filter-pill[aria-expanded="true"] .pill-glass::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+/* list view = the light paper page: the deep drop shadow reads as a smudge there, so soften it */
+body.list-view .filter-pill .pill-glass,
+body.list-view .view-pill .pill-glass {
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.16),
+    inset 0 4px 10px rgba(0, 0, 0, 0.75),
+    inset 0 -3px 8px rgba(255, 255, 255, 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pill-glass { animation: none; }
 }
 
-/* ── control rail — Filter + List pills, vertically-centred at the LEFT edge (clears the cocoex
-      wordmark); the facet panel opens to the right. Mobile (≤767px, below): bottom-centred,
-      panel opens upward. Shown only with the globe; subtle until used. */
+/* ── control rail — Filter + List pills in a horizontal row, bottom-centre on EVERY screen
+      (2026-12-05; was a vertical left-edge rail on desktop). The facet panel opens upward,
+      centred. Shown only with the globe; subtle until used. */
 .filter-wrap {
   position: fixed;
-  left: clamp(16px, 3vw, 28px);
-  top: 50%;
-  transform: translateY(-50%);
+  left: 50%;
+  bottom: clamp(16px, 4vh, 28px);
+  transform: translateX(-50%);
   z-index: 6;
   display: none;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
   gap: 10px;
-  max-height: 80vh;
   opacity: 0.85;          /* the rail stays legible at rest */
   transition: opacity 0.3s var(--ease-out);
 }
@@ -517,17 +523,19 @@ body.globe-active .filter-wrap { display: flex; }
 
 /* the filter pill + its panel share this relative anchor so the panel opens beside the PILL
    (the panel is position:absolute against this). */
-.filter-control { position: relative; }
+/* static, so the absolute panel anchors to the centred .filter-wrap: left:50% is screen-centre
+   and the panel can never spill off-edge, whichever pill it belongs to. */
+.filter-control { position: static; }
 
 .filter-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(18px, 2.4vw, 21px);  /* 20% narrower; match the zoom pill width */
-  height: clamp(84px, 12vh, 110px); /* 20% longer */
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  min-width: 112px;
+  height: 40px;
+  padding: 0 24px;
+  border: 0;
   border-radius: 50px;
   background: transparent;
   cursor: pointer;
@@ -538,19 +546,14 @@ body.globe-active .filter-wrap { display: flex; }
 .filter-pill-label {
   position: relative;
   z-index: 2;
-  writing-mode: vertical-rl;     /* label reads bottom→top along the vertical bar */
-  text-orientation: mixed;
-  transform: rotate(180deg);     /* flip so it reads the other way (head-tilt left) */
-  font-family: var(--font-canela);  /* brand serif (the button breaks body inheritance) */
-  font-size: 10px;
-  font-weight: 700;              /* match the list-page eyebrow treatment (brand) */
-  letter-spacing: 0.14em;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #f5f2ed;
 }
 .filter-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.filter-pill .pill-glass { opacity: 0.85; }
 
 /* View toggle pill (G-C) — same glass/beam-glow look as the filter pill. */
 .view-pill {
@@ -558,10 +561,10 @@ body.globe-active .filter-wrap { display: flex; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(18px, 2.4vw, 21px);  /* 20% narrower; match the filter/zoom pill width */
-  height: clamp(84px, 12vh, 110px); /* 20% longer */
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  min-width: 112px;
+  height: 40px;
+  padding: 0 24px;
+  border: 0;
   border-radius: 50px;
   background: transparent;
   cursor: pointer;
@@ -572,19 +575,14 @@ body.globe-active .filter-wrap { display: flex; }
 .view-pill-label {
   position: relative;
   z-index: 2;
-  writing-mode: vertical-rl;     /* label reads bottom→top along the vertical bar */
-  text-orientation: mixed;
-  transform: rotate(180deg);     /* flip so it reads the other way (head-tilt left) */
-  font-family: var(--font-canela);  /* brand serif (the button breaks body inheritance) */
-  font-size: 10px;
-  font-weight: 700;              /* match the list-page eyebrow treatment (brand) */
-  letter-spacing: 0.14em;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #f5f2ed;
 }
 .view-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.view-pill .pill-glass { opacity: 0.85; }
 
 /* press feedback — a subtle push-in so the pills feel like they're listening (Emil). `scale`
    (the independent transform prop, not `transform`) so the mobile bottom-rail centring survives. */
@@ -597,10 +595,11 @@ body.globe-active .filter-wrap { display: flex; }
    eyebrows + muse glyphs, hairline dividers — space is the separator, no boxes/chips. */
 .filter-panel {
   position: absolute;
-  top: 0;
-  left: calc(100% + 14px);   /* just right of the rail (pill width) */
-  width: min(258px, 72vw);
-  max-height: 80vh;
+  bottom: calc(100% + 14px);   /* opens upward, above the rail */
+  left: 50%;
+  translate: -50% 0;           /* centre via the independent prop so the `scale` entrance is free */
+  width: min(320px, calc(100vw - 32px));
+  max-height: 60vh;
   overflow-y: auto;
   padding: 22px 22px 18px;
   border: none;
@@ -616,7 +615,7 @@ body.globe-active .filter-wrap { display: flex; }
      @starting-style so the grow animates on EVERY iOS version, not just Safari 18+. `visibility`
      is delayed on close so the panel stays rendered through the fade-out, then hides — keeping it
      out of the a11y tree + untabbable when closed (the old `hidden` did this). */
-  transform-origin: left center;
+  transform-origin: bottom center;
   opacity: 0;
   scale: 0.96;
   visibility: hidden;
@@ -757,48 +756,6 @@ body.globe-active .filter-wrap { display: flex; }
 /* Mobile: the rail sits BOTTOM-CENTRED (not the left edge), pill + zoom side by side, and
    the facet panel opens UPWARD + centred (the desktop right-opening panel would overflow a
    narrow viewport). Desktop keeps the left rail untouched. */
-@media (max-width: 767px) {
-  /* the rail docks bottom-centre and lays its two pills in a HORIZONTAL row (side-by-side). */
-  .filter-wrap {
-    left: 50%;
-    right: auto;
-    top: auto;
-    bottom: clamp(16px, 4vh, 28px);
-    transform: translateX(-50%);
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    max-height: none;
-  }
-  /* the two bars turn HORIZONTAL (wide + short). Slimmer than a chunky button (closer to the
-     desktop W/L ratio), with a ≥34px floor so they stay comfortably tappable. */
-  .filter-pill, .view-pill {
-    width: clamp(108px, 40vw, 150px);
-    height: clamp(34px, 5.2vh, 40px);
-  }
-  /* labels read horizontally inside the horizontal bars (un-rotate the vertical desktop label),
-     and bigger than the tiny desktop label since there's room on mobile. */
-  .filter-pill-label, .view-pill-label {
-    writing-mode: horizontal-tb;
-    transform: none;
-    font-size: 13px;
-  }
-  /* the facet panel centres on the VIEWPORT, not the off-centre Filter pill: dropping the
-     .filter-control positioning context makes the absolute panel anchor to the centred
-     .filter-wrap instead — so left:50% is screen-centre and it can never spill off-edge. */
-  .filter-control { position: static; }
-  .filter-panel {
-    top: auto;
-    bottom: calc(100% + 14px);   /* open upward, above the rail */
-    left: 50%;
-    transform: none;
-    translate: -50% 0;                 /* centre via the independent prop so the `scale` entrance is free */
-    transform-origin: bottom center;   /* mobile panel opens UPWARD → grow from its bottom (the rail) */
-    width: min(320px, calc(100vw - 32px));
-    max-height: 60vh;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .filter-wrap, .filter-chip { transition: none; }
 }
@@ -1119,175 +1076,66 @@ body.flip-open #observatory-halo { opacity: 0.22; }
   .filter-panel.is-open .filter-chip { animation: none; }
 }
 
-/* ── Landing intro (globe visitors only) ───────────────────────────────────────────────
-   A short "what is this + how it works" gate over the cosmic backdrop; the Explore button
-   dismisses it and reveals the globe. Shown by observatory.js only when the globe is the
-   experience (never in list-only / reduced-motion). Same Canela + muse-beam idiom as the
-   list header. Sits above every backdrop + control layer but below nothing. */
-.landing {
+/* ── Globe caption (intro direction A, 2026-12-05) ─────────────────────────────────────
+   Replaces the old full-screen intro overlay: the globe shows at once, with a quiet colophon-
+   style caption bottom-left (desktop) / above the pill row (mobile). It fades on the visitor's
+   first interaction (observatory.js initCaption). Space Mono labels + one Canela line, per the
+   cocoex brand (two fonts, three sizes). Decorative: the accessible peer is the list. */
+@font-face {
+  font-family: 'Space Mono';
+  src: url('/assets/fonts/SpaceMono-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.globe-caption {
   position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: clamp(24px, 6vh, 64px) clamp(20px, 6vw, 48px);
-  overflow-y: auto;
-  background: var(--color-black, #000);
-  opacity: 1;
-  transition: opacity 0.5s var(--ease-out);
-}
-.landing[hidden] { display: none; }   /* hard-hide overrides the grid (UA [hidden] loses to .landing's display) */
-/* dismiss: fade out, then observatory.js sets [hidden] on transitionend. */
-.landing.is-dismissed { opacity: 0; pointer-events: none; }
-
-.landing-inner {
-  max-width: 640px;
-  margin: auto;
-  text-align: center;
-}
-.landing-mark {
-  display: block;
-  width: clamp(96px, 18vw, 150px);
-  height: auto;
-  margin: 0 auto clamp(24px, 5vh, 44px);
-  opacity: 0.85;
-}
-.landing-title {
+  left: clamp(20px, 4vw, 48px);
+  bottom: calc(clamp(16px, 4vh, 28px) + 64px);   /* sits above the bottom-centre pill row */
+  z-index: 6;
+  max-width: 22em;
   margin: 0;
-  font-weight: 700;
-  font-size: clamp(32px, 6vw, 60px);
-  line-height: 0.98;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-/* reuse .archive-beam (the animated muse-rainbow rule under the list title). */
-.landing-beam { margin-top: clamp(18px, 3vw, 26px); }
-
-.landing-lead {
-  margin: clamp(22px, 4vw, 34px) auto clamp(30px, 5vw, 44px);
-  max-width: 34em;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: clamp(17px, 1.9vw, 22px);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-.landing-lead em { font-style: italic; color: rgba(255, 255, 255, 0.9); }
-
-.landing-steps {
-  list-style: none;
-  margin: 0 auto clamp(32px, 6vw, 52px);
-  padding: 0;
-  max-width: 30em;
-  text-align: left;
-  display: grid;
-  gap: clamp(14px, 2.4vw, 20px);
-}
-.landing-step {
-  display: flex;
-  align-items: baseline;
-  gap: clamp(12px, 2vw, 18px);
-  color: rgba(255, 255, 255, 0.66);
-  font-size: clamp(15px, 1.6vw, 18px);
-  line-height: 1.45;
-}
-.landing-step-num {
-  flex: none;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.4);
-  font-variant-numeric: tabular-nums;
-}
-.landing-step-text strong { color: rgba(255, 255, 255, 0.92); font-weight: 700; }
-
-.landing-explore {
-  display: inline-flex;
-  align-items: center;
-  padding: 14px 44px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 50px;
-  background: transparent;
-  color: var(--color-white, #fff);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 0.3s var(--ease-out), background 0.3s var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .landing-explore:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.06); }
-}
-.landing-explore:active { transform: translateY(0) scale(0.98); }
-.landing-explore:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-
-/* narrow phones (≤480px, e.g. iPhone 13 @390px): the desktop-tuned clamp floors sit too
-   large/wide on a portrait phone. Tighten padding + type + measure so the block breathes. */
-@media (max-width: 480px) {
-  .landing { padding: 28px 18px; }
-  .landing-inner { max-width: 100%; }
-  .landing-mark { width: 88px; margin-bottom: 22px; }
-  .landing-title { font-size: clamp(26px, 8vw, 34px); }
-  .landing-lead {
-    max-width: 100%;
-    margin: 18px auto 26px;
-    font-size: 15px;
-    line-height: 1.45;
-  }
-  .landing-steps { max-width: 100%; gap: 12px; margin-bottom: 28px; }
-  .landing-step { font-size: 14px; gap: 10px; }
-  .landing-explore { padding: 13px 36px; font-size: 13px; }
-}
-
-/* ── beam machinery (ported from record.css / cocoex base.css) ──────────────────────────
-   The Explore button's spinning muse-spectrum rim. Self-contained here so the index page
-   doesn't depend on the record stylesheet. */
-@property --beam-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes beam-spin { to { --beam-angle: 360deg; } }
-.beam-glow { position: relative; isolation: isolate; }
-.beam-glow::before,
-.beam-glow::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
+  color: rgba(245, 242, 237, 0.92);
+  /* edge discs drift under the caption: a soft dark halo keeps it legible without a box */
+  text-shadow: 0 0 10px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9);
   pointer-events: none;
-  background: conic-gradient(from var(--beam-angle),
-    rgba(213, 77, 46, 0) 0deg,
-    #D54D2E 40deg, #D48348 60deg, #F8D86A 80deg,
-    #8CB07F 100deg, #5783A6 120deg, #5E47A1 140deg,
-    rgba(127, 73, 162, 0) 170deg,
-    transparent 360deg);
-  animation: beam-spin 5s linear infinite;
+  opacity: 1;
+  transition: opacity 1.2s var(--ease-out);
 }
-.beam-glow::before {
-  padding: 2px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  z-index: 1;
+.globe-caption[hidden] { display: none; }
+.globe-caption.is-faded { opacity: 0; }
+body:not(.globe-active) .globe-caption,
+body.list-view .globe-caption { display: none; }
+.globe-caption p { margin: 0; }
+.globe-caption-label,
+.globe-caption-hint {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(245, 242, 237, 0.55);
 }
-.beam-glow::after {
-  padding: 5px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  filter: blur(7px);
-  opacity: 0.55;
-  z-index: -1;
+.globe-caption-line {
+  margin: 8px 0 10px;
+  font-family: var(--font-canela);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.hint-pointer { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .hint-touch { display: none; }
+  .hint-pointer { display: inline; }
+}
+/* Mobile: centred just above the pill row (desktop keeps it left-aligned, same height). */
+@media (max-width: 767px) {
+  .globe-caption {
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 40px);
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-caption { transition: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .landing { transition: none; }
-  .landing-explore { transition: none; }
-  .landing-beam { animation: none; }
-  .beam-glow::before, .beam-glow::after { animation: none; }
-}

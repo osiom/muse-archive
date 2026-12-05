@@ -176,6 +176,22 @@ The complete index — *every* campaign, no sampling/filtering at build time.
 > string; the structured per-place `{city, region, country, display}` schema below is the
 > *planned* shape for filtering, not the current emit.
 
+> **Removing a photo from a page:** delete it from `images` *and* move the original out of
+> `public/` (convention: `content/unused-images/<slug>/`). A file left in `public/assets/images/<slug>/`
+> still ships at a public URL: the build strips only originals that are listed *and* have a web
+> variant. (First used 2026-12-05 for the four Stardust 002 artist portraits.)
+
+## Record-page head + sitemap (generated, not authored)
+
+`record-template.mjs` writes each page's `<head>` from the frontmatter: `<title>` (`Title · cocoex
+Archive`), meta description, `canonical`, Open Graph + X tags (title, the index `summary` as the
+description, the hero's `web/*.webp` as the share image), and the favicon set. Absolute URLs use
+`SITE_URL` (`https://archive.cocoex.xyz/`, exported from the template). Bare ISO dates in the
+factual block (`event.date`, `transferred.date`, `festival.date`) print as "22 August 2026"
+(`formatDate`); free-text dates pass through untouched. `dist/sitemap.xml` is written at build
+(`vite-plugin-observatory.mjs` `closeBundle`): the landing page + every published record page, so
+drafts never appear. There is no `public/sitemap.xml` any more.
+
 ## Derivation & degradation rules
 
 - **Muse → cause + hex:** `muse` slug joins to cause (from `MUSES` in `src/data.js`) and

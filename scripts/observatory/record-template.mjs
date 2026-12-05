@@ -25,35 +25,85 @@ export const esc = (s) =>
 const blank = (v) => v == null || v === '';
 const present = (...parts) => parts.filter((p) => !blank(p));
 
-// One <dt>/<dd> row, or '' when the value is blank.
-function fact(label, value) {
-  if (blank(value)) return '';
-  return `<div class="fact"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+// Public origin for absolute URLs (canonical, share previews, sitemap) — the custom domain in
+// public/CNAME. Kept here so the template and the sitemap agree.
+export const SITE_URL = 'https://archive.cocoex.xyz/';
+
+// A bare ISO date (YYYY-MM-DD, as build.mjs normalises YAML dates) → "22 August 2026", to match
+// the hand-written dates elsewhere ("10–11 July 2026"). Anything else passes through untouched.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+export function formatDate(v) {
+  const m = String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return v;
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+
+// location is a list of places (D-5); older/bare values may be a single string.
+const placeList = (v) => (Array.isArray(v) ? v : [v]).filter((p) => !blank(p));
+
+// ── Muse-glass text colour (2026-12-05) ─────────────────────────────────────────────────────
+// The facts block is filled with the Muse colour, so its text must flip to whichever ink reads:
+// white on the deep Muses (Ares, Lunes, Dosei, Shukra), near-black on the light ones (Solis,
+// Thunor, Rabu). The gradient then moves AWAY from the text colour at the edges (darker under
+// white text, lighter under dark text) so contrast only improves towards the edges. Under white
+// text the base is also deepened by 20% (`dim`): audited 2026-12-05, this keeps body text AND the
+// Space Mono labels at ≥4.5:1 (WCAG AA) on all seven Muses, at the centre, the top sheen and the
+// edges (worst case Lunes 4.6). Dark-text Muses keep their exact colour (dim 0%).
+function luminance(hex) {
+  const h = String(hex).replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  const ch = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export function museInk(hex) {
+  const L = luminance(hex);
+  if (L == null) return { ink: '#ffffff', edge: '#000000', dim: '20%' };   // no muse → black glass, white text
+  const onWhite = contrast(L, 1);
+  const onDark = contrast(L, luminance('#141414'));
+  return onWhite >= 4 || onWhite >= onDark
+    ? { ink: '#ffffff', edge: '#000000', dim: '20%' }   // deepen base + darken edges under white text
+    : { ink: '#141414', edge: '#ffffff', dim: '0%' };   // exact colour, lighten edges under dark text
+}
+
+// One <dt>/<dd> row, or '' when the value is blank. An ARRAY value renders one entry per line
+// (a plain <ul>), so long credit lists never wrap mid-run with a "·" stranded at a line start.
+function fact(label, value) {
+  const items = (Array.isArray(value) ? value : [value]).filter((v) => !blank(v));
+  if (!items.length) return '';
+  const dd = items.length > 1
+    ? `<ul class="fact-lines">${items.map((v) => `<li>${esc(v)}</li>`).join('')}</ul>`
+    : esc(items[0]);
+  return `<div class="fact"><dt>${esc(label)}</dt><dd>${dd}</dd></div>`;
+}
+// Credit fields are authored as one string joined by " · " (artist, partner): split into lines.
+const lines = (v) => (blank(v) ? [] : String(v).split(/\s+·\s+/));
 
 // Render the type-specific factual block from frontmatter (present fields only).
 function renderFacts(meta) {
   const rows = [];
   if (meta.type === 'stardust') {
-    rows.push(fact('Artist', meta.artist));
-    rows.push(fact('Partner', meta.partner));
+    rows.push(fact(lines(meta.artist).length > 1 ? 'Artists' : 'Artist', lines(meta.artist)));
+    rows.push(fact(lines(meta.partner).length > 1 ? 'Partners' : 'Partner', lines(meta.partner)));
     rows.push(fact('NGO', meta.ngo));
     rows.push(fact('Fund split', meta.fundSplit));
     rows.push(fact('Funds raised', meta.fundsRaised));
     if (meta.transferred && !blank(meta.transferred.amount)) {
       const t = meta.transferred;
-      rows.push(fact('Transferred', present(t.amount, t.to && `→ ${t.to}`, t.date && `(${t.date})`).join(' ')));
+      rows.push(fact('Transferred', present(t.amount, t.to && `→ ${t.to}`, t.date && `(${formatDate(t.date)})`).join(' ')));
     }
     if (meta.event && present(meta.event.name, meta.event.date, meta.event.location).length) {
       const e = meta.event;
-      rows.push(fact('Event', present(e.name, e.date, e.location).join(' · ')));
+      rows.push(fact('Event', present(e.name, formatDate(e.date), e.location)));
     }
   } else if (meta.type === 'horizon') {
     rows.push(fact('Host', meta.host));
-    rows.push(fact('Partner', meta.partner));
+    rows.push(fact(lines(meta.partner).length > 1 ? 'Partners' : 'Partner', lines(meta.partner)));
     if (meta.festival && present(meta.festival.name, meta.festival.date, meta.festival.location).length) {
       const f = meta.festival;
-      rows.push(fact('Festival', present(f.name, f.date, f.location).join(' · ')));
+      rows.push(fact('Festival', present(f.name, formatDate(f.date), f.location)));
     }
     rows.push(fact('Embedded artist', meta.embeddedArtist));
     if (meta.participants && !blank(meta.participants.total)) {
@@ -64,7 +114,7 @@ function renderFacts(meta) {
         p.embeddedArtists && `${p.embeddedArtists} embedded`,
         p.nationalities && `${p.nationalities} nationalities`,
       );
-      rows.push(fact('Participants', bits.join(' · ')));
+      rows.push(fact('Participants', bits));
     }
     rows.push(fact('Question', meta.question));
   }
@@ -72,44 +122,65 @@ function renderFacts(meta) {
   return html ? `<aside class="record-facts"><dl>${html}</dl></aside>` : '';
 }
 
-// The campaign as numbered steps, in the cocoex Comet-Collab toggle's idiom (labels only).
-// Stardust: Choose → Create → Raise → Impact. Horizon inserts a Future Lab step (its one
-// difference) as a plain numbered item — no badge.
-function renderSteps(type) {
-  const steps = type === 'horizon'
-    ? ['Choose', 'Future Lab', 'Create', 'Raise', 'Impact']
-    : ['Choose', 'Create', 'Raise', 'Impact'];
-  const items = steps.map((label, i) => {
+// The campaign process as a full-bleed, slowly LOOPING band (2026-12-05; was a stacked list):
+// each step is the hand-drawn process icon from cocoex.xyz + a Space Mono number + the step name +
+// its one line (same lines as the cocoex.xyz Comet Collab steps). Stardust: Choose → Create →
+// Raise → Impact. Horizon inserts the Future Lab. The track renders TWICE for a seamless loop; the
+// second copy is aria-hidden, so screen readers get one clean ordered list. Reduced motion → a
+// static, wrapped row (CSS).
+const PROCESS_STEPS = {
+  choose: { title: 'Choose', line: 'Align with one of the seven Muses.' },
+  'future-lab': { title: 'Future Lab', line: 'The community imagines the change together.' },
+  create: { title: 'Create', line: 'Make the work. Any form, any medium.' },
+  raise: { title: 'Raise', line: 'Launch the campaign: events, sales, participation.' },
+  impact: { title: 'Impact', line: 'Funds reach the cause. Everything is transparent.' },
+};
+function renderSteps(type, base = '/') {
+  const keys = type === 'horizon'
+    ? ['choose', 'future-lab', 'create', 'raise', 'impact']
+    : ['choose', 'create', 'raise', 'impact'];
+  const items = keys.map((key, i) => {
+    const s = PROCESS_STEPS[key];
     const num = String(i + 1).padStart(2, '0');
-    return `<li class="record-step"><span class="record-step-num" aria-hidden="true">${num}</span><span class="record-step-title">${esc(label)}</span></li>`;
+    return `<li class="process-step"><img class="process-icon" src="${base}assets/images/process/${key}.png" alt="" width="120" height="120"><span class="process-text"><span class="process-num">${num}</span><span class="process-title">${esc(s.title)}</span><span class="process-line">${esc(s.line)}</span></span></li>`;
   }).join('\n');
-  const label = type === 'horizon' ? 'How a Horizon campaign works' : 'How a Stardust campaign works';
-  return `<section class="record-steps-col" aria-label="${label}">
-<p class="record-steps-label">The process</p>
-<ol class="record-steps">
+  const typeName = type === 'horizon' ? 'Horizon' : 'Stardust';
+  return `<section class="record-process" aria-label="How a ${typeName} campaign works">
+<p class="process-label">How a ${typeName} works</p>
+<div class="process-marquee">
+<ol class="process-track">
 ${items}
 </ol>
+<ol class="process-track" aria-hidden="true">
+${items}
+</ol>
+</div>
 </section>`;
 }
 
 /**
- * @param {{ meta: object, joined: {cause,hex}|null, bodyHtml: string, draft: boolean,
+ * @param {{ meta: object, slug?: string, joined: {cause,hex}|null, bodyHtml: string, draft: boolean,
  *          base?: string, hero?: string|null, images?: string[], lede?: string|null }} args
  *        base = Vite's base path ('/' or '/museobservatory/'); always trailing-slashed.
  *        hero/images = root-absolute /assets/images/<slug>/<file> paths (re-rooted onto base here).
  *        lede = short plain-text story for the left column (the index `summary`).
  * @returns {string} full <!doctype html> document
  */
-export function renderRecordPage({ meta, joined, bodyHtml, draft, base = '/', hero = null, images = [], lede = null }) {
+export function renderRecordPage({ meta, slug = meta.slug, joined, bodyHtml, draft, base = '/', hero = null, images = [], lede = null }) {
   const accent = joined?.hex || 'var(--color-black)';
   const typeLabel = meta.type === 'horizon' ? 'Horizon' : 'Stardust';
   const numLabel = blank(meta.number) ? '' : ` ${String(meta.number).padStart(3, '0')}`;
   const cause = joined?.cause || null;
   // Eyebrow band, toggle-style: STARDUST 001 · BIO-DIVERSITY · 2025 (type label · cause · year).
   const eyebrow = present(`${typeLabel}${numLabel}`, cause, meta.year).join(' · ');
-  const meta2 = present(meta.location).join(' · ');   // location sits under the title
-  const desc = present(cause, `${typeLabel}${numLabel}`, meta.location).join(' · ');
+  const places = placeList(meta.location);
+  const meta2 = places.join(' · ');   // location sits under the title
+  const desc = present(cause, `${typeLabel}${numLabel}`, ...places).join(' · ');
   const title = meta.title || meta.slug;
+  // Share previews (Open Graph / X): the story line when there is one, else the factual line;
+  // the hero's web variant as the image (originals are stripped from dist).
+  const shareDesc = lede || desc;
+  const pageUrl = `${SITE_URL}${slug}/`;
 
   // root-absolute (/assets/…) → base-rooted (subpath-safe on GitHub Pages), same as the favicon.
   const asset = (p) => `${base}${String(p).replace(/^\//, '')}`;
@@ -150,7 +221,7 @@ export function renderRecordPage({ meta, joined, bodyHtml, draft, base = '/', he
     ? `<section class="record-gallery" aria-label="Campaign images">
 <div class="gallery-viewport">
 <ul class="gallery-track" id="gallery-track">
-${galleryImgs.map((src, i) => `<li class="gallery-slide">${picture(src, `alt="${esc(title)} — image ${i + 1}" loading="lazy"`)}</li>`).join('\n')}
+${galleryImgs.map((src, i) => `<li class="gallery-slide">${picture(src, `alt="${esc(title)}, image ${i + 1}" loading="lazy"`)}</li>`).join('\n')}
 </ul>
 ${multi ? `<button type="button" class="gallery-arrow gallery-prev" aria-label="Previous image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 6 9 12 15 18"/></svg></button>
 <button type="button" class="gallery-arrow gallery-next" aria-label="Next image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button>` : ''}
@@ -302,15 +373,29 @@ ${multi ? '<div class="gallery-dots" role="tablist" aria-label="Choose image"></
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(meta.title || meta.slug)} — cocoex Archive</title>
+<title>${esc(meta.title || meta.slug)} · cocoex Archive</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="${draft ? 'noindex' : 'index, follow'}">
-<link rel="icon" href="${base}assets/images/logowhite.png" type="image/png">
+<link rel="canonical" href="${esc(pageUrl)}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="cocoex">
+<meta property="og:url" content="${esc(pageUrl)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(shareDesc)}">
+${hero ? `<meta property="og:image" content="${esc(SITE_URL + web(hero).replace(/^\//, ''))}">` : ''}
+<meta name="twitter:card" content="${hero ? 'summary_large_image' : 'summary'}">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(shareDesc)}">
+${hero ? `<meta name="twitter:image" content="${esc(SITE_URL + web(hero).replace(/^\//, ''))}">` : ''}
+<link rel="icon" href="${base}favicon.ico" sizes="32x32">
+<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${base}apple-touch-icon.png">
 <link rel="preconnect" href="https://use.typekit.net">
 <link rel="stylesheet" href="https://use.typekit.net/afs8ors.css">
-<style>${inlineCss()}</style>
+<style>@font-face{font-family:'Space Mono';src:url('${base}assets/fonts/SpaceMono-Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+${inlineCss()}</style>
 </head>
-<body class="observatory-record" style="--accent:${accent}">
+<body class="observatory-record" style="--accent:${accent};--on-accent:${museInk(joined?.hex).ink};--accent-edge:${museInk(joined?.hex).edge};--accent-dim:${museInk(joined?.hex).dim}">
 ${draftBanner}
 <a class="record-back beam-glow" href="${base}#archive">← Archive</a>
 <article class="record">
@@ -323,8 +408,8 @@ ${meta2 ? `<p class="record-meta">${esc(meta2)}</p>` : ''}
 ${lede ? `<p class="record-story">${esc(lede)}</p>` : ''}
 <div class="record-data-grid">
 ${renderFacts(meta)}
-${renderSteps(meta.type)}
 </div>
+${renderSteps(meta.type, base)}
 ${heroFig}
 <div class="record-body">
 ${bodyHtml}

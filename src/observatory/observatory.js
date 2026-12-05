@@ -229,48 +229,27 @@ function buildItems(campaigns, { filtered = false } = {}) {
   return items;
 }
 
-// ── landing intro overlay ───────────────────────────────────────────────────────────────
-// A short "what is this + how it works" gate shown over the (booting) globe; Explore fades it
-// out and reveals the sphere. Globe path only — see the call site in maybeInitGlobe. Lifts the
-// scroll-lock while visible so the overlay's own content can scroll on short viewports, then
-// restores it (the globe view is scroll-locked) on dismiss.
-const LANDING_SEEN_KEY = 'muse-landing-seen';
-function showLanding() {
-  const overlay = document.getElementById('observatory-landing');
-  const btn = document.getElementById('landing-explore');
-  if (!overlay || !btn) return;
-
-  // First access only. Two suppressors: (1) arriving via a record page's "← Archive" link, which
-  // carries #archive — that visitor is already oriented, never show the intro; (2) a session flag
-  // set on dismiss, so any later boot in the visit stays clean. #archive also sets the flag, so a
-  // subsequent bare "/" nav (no hash) still skips it. sessionStorage (not local) so a brand-new
-  // visit/tab gets the intro. Try/catch: private-mode Safari can throw on storage.
+// ── globe caption (intro direction A, 2026-12-05) ─────────────────────────────────────────
+// Replaced the full-screen intro overlay: the globe shows at once, with a quiet caption
+// (label · one line · how-to hint) that fades on the visitor's first interaction with the page.
+// Visitors arriving back from a record page ("← Archive" carries #archive) are already oriented,
+// so they never see it; the hash is dropped from the URL either way.
+function initCaption() {
+  const caption = document.getElementById('observatory-caption');
   const cameFromArchive = location.hash === '#archive';
-  if (cameFromArchive) {
-    try { sessionStorage.setItem(LANDING_SEEN_KEY, '1'); } catch { /* ignore */ }
-    history.replaceState(null, '', location.pathname + location.search); // drop the hash from the URL
-    return;
-  }
-  try { if (sessionStorage.getItem(LANDING_SEEN_KEY)) return; } catch { /* ignore — show it */ }
+  if (cameFromArchive) history.replaceState(null, '', location.pathname + location.search);
+  if (!caption || cameFromArchive) return;
 
-  overlay.hidden = false;
-  document.documentElement.style.overflow = ''; // let the overlay scroll if it's taller than the viewport
-
-  let dismissed = false;
-  const dismiss = () => {
-    if (dismissed) return;
-    dismissed = true;
-    try { sessionStorage.setItem(LANDING_SEEN_KEY, '1'); } catch { /* ignore — non-fatal */ }
-    overlay.classList.add('is-dismissed');
-    document.documentElement.style.overflow = 'hidden'; // re-lock for the globe view
-    const done = () => { overlay.hidden = true; overlay.removeEventListener('transitionend', done); };
-    overlay.addEventListener('transitionend', done);
-    setTimeout(done, 700); // fallback if transitionend doesn't fire (reduced-motion: no transition)
-    btn.blur();
+  caption.hidden = false;
+  const events = ['pointerdown', 'wheel', 'keydown'];
+  const fade = () => {
+    caption.classList.add('is-faded');
+    events.forEach((e) => window.removeEventListener(e, fade));
+    const done = () => { caption.hidden = true; };
+    caption.addEventListener('transitionend', done, { once: true });
+    setTimeout(done, 1500); // fallback (reduced-motion: no transition)
   };
-
-  btn.addEventListener('click', dismiss);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay.hidden) dismiss(); });
+  events.forEach((e) => window.addEventListener(e, fade, { passive: true }));
 }
 
 function maybeInitGlobe(landing, allCampaigns) {
@@ -280,12 +259,9 @@ function maybeInitGlobe(landing, allCampaigns) {
   })();
   if (prefersReduced || !canWebGL2) { document.body.classList.add('list-only'); return; } // list IS the experience (inverse styling)
 
-  // Landing intro — only on the globe path (list-only visitors above never reach here, so they
-  // never see it; the list is self-explanatory). The globe still boots + measures normally BEHIND
-  // the overlay (z-index'd on top), so Explore just fades the overlay — no globe re-init/re-measure
-  // timing to get wrong. Shown once per session (first access only — a sessionStorage flag set
-  // on dismiss suppresses it when returning from a record page; showLanding owns that guard).
-  showLanding();
+  // Globe caption: only on the globe path (list-only visitors never see it; the list explains
+  // itself). It sits over the live globe and fades on the first interaction.
+  initCaption();
 
   const canvas = document.getElementById('observatory-globe');
   if (!canvas) return;
@@ -342,10 +318,7 @@ function maybeInitGlobe(landing, allCampaigns) {
   // Lock page scroll while the globe is the view. We do this on <html> (the viewport scroller)
   // rather than body overflow — toggling overflow on the propagating <body> didn't re-enable
   // scrolling on Safari when switching to list-view. setListView clears it for the list.
-  // Skip the lock while the landing overlay is up (it manages its own scroll + restores the lock
-  // on dismiss) — otherwise a tall intro on a short phone would be un-scrollable.
-  const landingUp = !document.getElementById('observatory-landing')?.hidden;
-  if (!landingUp) document.documentElement.style.overflow = 'hidden';
+  document.documentElement.style.overflow = 'hidden';
   globe.resize();
   // iOS Safari: the address bar can still be settling at this point, so the first measure can
   // catch a transient viewport shape and stick (round tiles → ellipses). Re-measure after the
@@ -358,7 +331,6 @@ function maybeInitGlobe(landing, allCampaigns) {
   initFlip(canvas, globe);
   initFilters(globe, allCampaigns);
   initViewToggle(globe);
-  initPillColours();
 
   // dev-only: ?flipdemo=N auto-opens the flip for items[N] (or the first hero campaign) after
   // settle, with a synthetic source rect — lets headless Chrome screenshot the OPEN END state
@@ -772,26 +744,7 @@ function initViewToggle(globe) {
 }
 
 // ── per-pill muse colour ──────────────────────────────────────────────────────────────────
-// The two control pills (Filter + List) carry a soft drifting muse-gradient glass. Shuffle the 7
-// muses, then hand each pill a 3-muse window OFFSET from the next so the pills span cools + warms
-// (a fixed full-palette sweep read as always-warm — the cool hues sat dark under the frost). A
-// random drift phase/speed keeps them out of sync.
-function initPillColours() {
-  const glasses = [...document.querySelectorAll('.filter-wrap .pill-glass')];
-  if (!glasses.length) return;
-  const museKeys = Object.keys(MUSE_HEX);
-  for (let i = museKeys.length - 1; i > 0; i--) {            // Fisher–Yates shuffle
-    const j = Math.floor(Math.random() * (i + 1));
-    [museKeys[i], museKeys[j]] = [museKeys[j], museKeys[i]];
-  }
-  glasses.forEach((g, i) => {
-    [0, 1, 2].forEach((k) => g.style.setProperty(`--m${k + 1}`, MUSE_HEX[museKeys[(i * 2 + k) % museKeys.length]]));
-    g.style.animationDelay = `-${(Math.random() * 22).toFixed(1)}s`;
-    g.style.animationDuration = `${(18 + Math.random() * 10).toFixed(1)}s`;
-  });
-}
-
-// ── filter control: a left-edge pill → a panel of facets that narrow the globe ──────
+// ── filter control: a bottom-centre pill → a panel of facets that narrow the globe ──
 //    No filter → the session-random sample (S-2 landing state). Any filter active →
 //    the TRUE matching set, capped at CAMPAIGN_CAP for the globe (S-2). The list always
 //    mirrors the same set so the two views agree.

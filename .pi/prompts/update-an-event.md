@@ -75,7 +75,13 @@ Constrain choices where the schema does:
   `npm run shrink:images`** — committed originals are capped at 2048px/q85 and a pre-commit guardrail
   (`scripts/check-image-sizes.mjs`) rejects anything larger, so a raw camera export won't commit
   until it's shrunk (the shipped site is unaffected — it serves the smaller `web/` variants).
+  **To take a photo off a page**, remove it from `images` *and* move its original out of `public/`
+  (convention: `content/unused-images/<slug>/`, via `git mv`) and delete its generated `web/` + `thumb/`
+  copies: any file left in `public/` still ships at a public URL, because the build only strips
+  originals that are listed and have a web variant.
 - **hero** — a bare filename in the campaign's folder, or blank (→ placeholder tile). Never a path.
+- **Copy style:** no long dashes (—) in visible copy (frontmatter values or body); use a comma,
+  colon, full stop or brackets. En dash (–) for ranges only. cocoex lowercase.
 
 Leave anything the author doesn't touch **exactly as-is**. Never invent values; blank stays blank.
 

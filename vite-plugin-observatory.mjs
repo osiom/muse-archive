@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { generateObservatory } from './scripts/observatory/build.mjs';
 import { generateThumbs } from './scripts/observatory/thumbs.mjs';
 import { generateWebVariants } from './scripts/observatory/variants.mjs';
+import { SITE_URL } from './scripts/observatory/record-template.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT_DIR = path.join(HERE, 'content/campaigns');
@@ -107,6 +108,20 @@ export default function observatory() {
         await fs.mkdir(dir, { recursive: true });
         await fs.writeFile(path.join(dir, 'index.html'), page.html);
       }
+      // sitemap.xml: the landing page + every published record page (drafts never reach out.pages
+      // here, since includeDrafts is false). Overwrites the copy of public/ Vite made.
+      const urls = [SITE_URL, ...out.pages.map((p) => `${SITE_URL}${p.slug}/`)];
+      const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u, i) => `  <url>
+    <loc>${u}</loc>
+    <changefreq>monthly</changefreq>
+    <priority>${i === 0 ? '1.0' : '0.8'}</priority>
+  </url>`).join('\n')}
+</urlset>
+`;
+      await fs.writeFile(path.join(outDir, 'sitemap.xml'), sitemap);
+
       const { total, pages, drafts, tileOnly } = out.summary;
       // eslint-disable-next-line no-console
       console.log(

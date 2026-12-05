@@ -5,6 +5,71 @@
 > first. Earlier per-round build decisions live in
 > [archive/build-history.md](archive/build-history.md).
 
+## 2026-12-05 — After-event records, site audit, intro caption, process band (Memo + Claude)
+
+Branch `content/s003-after-event`. Content, a site audit's fixes, and two layer-4 redesigns.
+
+- **C-1 · Stardust 002 + 003 after-event records.** S002 title is *Practicing Futures* (poster
+  spelling); its ~€400 went straight to Terra Nuda, so `transferred` is empty. S003 is *History of
+  Great People*, `status: ongoing` (sales and follow-through running), rewritten in the past tense
+  (76 visitors, Katya naming rule, Matteo Osio credited, Sofiia Onishchenko out, Silat Beksi credited
+  for the record and not "live"). S002's four artist portraits left the gallery; originals moved to
+  `content/unused-images/stardust002/`. *Why:* Memo's archive-records handoff (2026-12-04).
+- **C-2 · No long dashes in visible copy.** Every "—" in campaign copy, the landing text, muse
+  descriptions, image alt text and page titles became a comma, colon, full stop or brackets
+  (titles use " · "). *Why:* Memo — they read as AI register; the zine pass already removed them.
+- **P-1 · Generated sitemap; share previews; formatted dates.** `dist/sitemap.xml` lists every
+  published page; record pages get canonical + Open Graph/X tags with the hero as the share image;
+  ISO dates print as "22 August 2026"; a multi-place `location` joins with " · " on record pages
+  (it printed "Italy,Montacuto"). See data-schema.md "Record-page head + sitemap".
+- **P-2 · Favicon = the Comet Collab mark.** `favicon.svg` (black, white in dark mode), plus
+  `favicon.ico` and `apple-touch-icon.png` (black mark on white) in `public/`, used by the index
+  and every record page. *Why:* Memo; also cleared the `/favicon.ico` 404.
+- **UX-3 · The intro overlay is retired; a globe caption replaces it (supersedes UX-2).** Memo chose
+  direction A of three (A caption · B title card · C Muse constellation). The overlay was a UI
+  tutorial in a brand that reads as small-press publishing: no Space Mono, bold leads + mixed sizes,
+  and it blocked the globe on every new session. Now the globe shows at once with a quiet caption
+  that fades on first interaction (frontend.md "The globe caption"). `showLanding()`, `.landing*`,
+  the index copy of `beam-glow` and the `muse-landing-seen` session flag are gone. *Later, maybe:* C.
+- **V-11 · The process is a looping band (supersedes V-9's steps column).** Each step is the
+  hand-drawn process icon from cocoex.xyz (`public/assets/images/process/`) + a Space Mono number +
+  the step name + one line (the cocoex.xyz Comet Collab lines; Future Lab: "The community imagines
+  the change together."). Icon map, confirmed by Memo: Choose = cloud, Future Lab = sun, Create =
+  palette, Raise = hand reaching for the star, Impact = plant pot. Two tracks slide left for a
+  seamless loop (≈42 s), pause on hover/focus, the copy track is `aria-hidden`; no lines at all (the hairlines and step connectors were removed at Memo's call; the only line on the page is the 2px title rule); reduced motion shows
+  one static, wrapped row. The facts card now sits alone, centred (680px). *Why:* Memo — the stacked
+  list read as "just a list down".
+- **V-12 · The facts block is Muse glass.** After trying a boxed white card, a left Muse stroke,
+  no line and a 2px outline, Memo chose a **filled** block in the campaign's Muse colour, styled on
+  the cocoex.xyz Muse discs (`cocoex-website/src/styles/muse.css` `.muse-orbit-disc`): radial
+  gradient + feTurbulence film grain (overlay) + a soft top sheen, inset shadows and a soft drop,
+  28px radius, no border. Text flips per Muse (`museInk()` in `record-template.mjs`, WCAG
+  contrast): white on Ares, Lunes, Dosei, Shukra; near-black (#141414) on Solis, Thunor, Rabu. The
+  gradient moves toward `--accent-edge` (black under white text, white under dark text), so
+  contrast only improves toward the edges. No-muse pages get black glass with white text.
+  **Legibility audit (2026-12-05):** the first cut failed AA (labels 2.3–3.4:1 on the white-text
+  Muses; white text 3.1–4.3 on Ares and Lunes, worst under the top sheen). Fixed by deepening the
+  base 20% under white text only (`--accent-dim`), cutting the sheen from 16% to 5%, and raising
+  labels from 72% to 90% of the text colour. Now body text and labels are ≥4.5:1 on all seven
+  Muses at centre, top and edges (worst: Lunes 4.6; Thunor 10.6). Layout checked at 1280 / 600 /
+  390px: labels sit on the first line of their value, no list entry breaks mid-name, no sideways
+  scroll; on phones the label sits 6px above a 291px value column at 16px.
+  Labels are Space Mono 11px; credit fields (`artist`, `partner`) and the `event` / `festival` /
+  `participants` parts render one entry per line, label pluralised. On phones (≤560px) each
+  label sits above its value. The page's only line is now the 2px title rule (`--rule`).
+  *Apply:* `record-template.mjs` (`fact()` takes an array, `lines()`, `museInk()`, `--on-accent`
+  and `--accent-edge` on `<body>`), `record.css` (`.record-facts`).
+- **V-13 · The control pills are black glass, bottom-centre everywhere (supersedes S-3's left
+  rail).** Memo: the pills "looked weird" — 21px vertical slivers with sideways Canela text on
+  desktop, and a drifting muse gradient that came out muddy under its dark frost. Of three options
+  previewed on the live globe (A quiet outline · B black glass · C paper), Memo chose B: the back
+  face of the cocoex.xyz Muse discs (black radial, soft top sheen, pressed-in inner shadow, hairline
+  inner ring, screen-blended grain), 40px tall, Space Mono 11px labels. Hover/open brightens the
+  ring; list view softens the drop shadow on the light page. The rail is a horizontal row
+  bottom-centre on desktop too, the facet panel opens upward and centred everywhere, and the globe
+  caption sits above the row. `initPillColours()` and the `muse-drift` gradient were removed.
+- **X-1 · No satellite widget in the archive.** It belongs on cocoex.xyz (see questions.md).
+
 ## 2026-07-28 — Public name "Muse Archive"; a one-time landing intro (Memo + Claude)
 
 Two front-of-house touches, layer-4 only. Memo: the record-page back control said "Observatory"
@@ -19,7 +84,7 @@ sphere with no "what is this / how does it work".
   (title + back-link label), `index.html`, `tokens.css`/`record.css` header comments. The repo,
   module dir (`src/observatory/`), and docs framing keep "Observatory" as the dev name.
 
-- **UX-2 · One-time landing intro for globe visitors (Explore → globe).** A `hidden`-by-default
+- **UX-2 · One-time landing intro for globe visitors (Explore → globe).** *Superseded 2026-12-05 by UX-3 (globe caption).* A `hidden`-by-default
   `#observatory-landing` overlay (wordmark · "The Muse Archive" · beam · one-line lede · three
   how-it-works steps · **Explore**) reveals only to globe-capable visitors — `showLanding()` runs in
   `maybeInitGlobe()` *after* the `prefersReduced || !canWebGL2` return, so list-only visitors skip it
@@ -114,7 +179,7 @@ titles, two-column editorial, the liquid-glass rainbow "beam") into the list + r
 plus three globe-fidelity fixes Memo flagged while reviewing. Brief: `edit2706.md`. Still
 layer-4 (G-D holds — none of these reopen device-polish; the globe ones are selection/asset/perf).
 
-- **V-9 · Record page = two-column editorial (header + paired data row).** Restructured from the
+- **V-9 · Record page = two-column editorial (header + paired data row).** *The steps column is superseded 2026-12-05 by V-11 (process band); the facts card now stands alone.* Restructured from the
   V-7 single stack to: a full-width **header** (muse crest · eyebrow band `STARDUST 001 · CAUSE ·
   YEAR` · big uppercase title · full-width muse rule · location), a centred **lede/standfirst**
   (reuses the index `summary`), then a two-column **data row** — the factual block beside the
@@ -483,7 +548,7 @@ tested in `selection.test.mjs`; consumed by `observatory.js` `boot`/`maybeInitGl
   structured `city`/`region`/`country` when A-1 lands); an invalid pattern (half-typed `(`)
   falls back to a literal substring so the filter never throws mid-keystroke.
 
-- **S-3 · Filter + zoom share one left rail; panel opens to the right.** Both controls reuse
+- **S-3 · Filter + zoom share one left rail; panel opens to the right.** *Rail position + look superseded 2026-12-05 by V-13 (bottom-centre black-glass pills, panel opens upward).* Both controls reuse
   the comet pill's beam-glow + liquid-glass look. The rail is vertically centred on the left
   edge (clears the cocoex logo); the zoom pill sits below the filter pill with inline −/+
   glyphs. The facet panel opens to the *right* of the filter pill (white liquid-glass body)

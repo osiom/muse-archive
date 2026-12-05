@@ -368,7 +368,7 @@ export async function generateObservatory({ includeDrafts = false, base = '/' } 
     // so fold the authoritative index values into meta; the template reads meta.type/.number for
     // the Stardust/Horizon label, the type-specific facts block, and Horizon's Future Lab step.
     const meta = { ...p.meta, type: p.index.type, number: p.index.number };
-    pages.push({ slug: p.slug, html: renderRecordPage({ meta, joined: p.joined, bodyHtml, draft: p.draft, base, hero: p.index.hero, images: p.index.images, lede: p.index.summary }) });
+    pages.push({ slug: p.slug, html: renderRecordPage({ meta, slug: p.slug, joined: p.joined, bodyHtml, draft: p.draft, base, hero: p.index.hero, images: p.index.images, lede: p.index.summary }) });
   }
 
   const summary = {
