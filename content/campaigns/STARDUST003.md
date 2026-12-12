@@ -21,6 +21,7 @@ images:                    # full gallery (page) + extra globe leaves — order 
 artist: Silat Beksi (record) · Memo Vithana (painting) · Pulkit Gandhi (installation) · Diana Dochiia (body-movement theatre) · Yuliia Syzonenko & Kateryna Kravchenko (installation) · Matteo Osio (installation) · Saniia Bludova (reading performance)
 partner: La Luna (record label, a Wex sublabel)
 ngo: Repair Together
+ngoUrl: https://www.instagram.com/repair.together/   # Instagram
 fundSplit:
 fundsRaised:
 transferred: { amount: , to: , date: }

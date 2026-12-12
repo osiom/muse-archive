@@ -31,7 +31,9 @@ images: []             # record-page gallery, bare filenames, e.g. [a.jpg, b.jpg
 # ── Stardust factual block (delete this block for a Horizon entry) ──
 artist:
 partner:
+partnerUrl:            # optional, https only (e.g. the partner's Instagram); blank → plain text
 ngo:
+ngoUrl:                # optional, https only (e.g. the NGO's Instagram); blank → plain text
 fundSplit:             # e.g. 50% artist / 50% NGO  (per-cycle, not a default)
 fundsRaised:
 transferred: { amount: , to: , date: }     # date = YYYY-MM-DD
@@ -40,6 +42,7 @@ event: { name: , date: , location: }
 # ── Horizon factual block (delete this block for a Stardust entry) ──
 host:
 partner:
+partnerUrl:            # optional, https only; used when there is one partner
 festival: { name: , date: , location: }
 embeddedArtist:
 participants: { total: , community: , embeddedArtists: , nationalities: }
