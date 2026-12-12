@@ -15,6 +15,7 @@ import {
   CAMPAIGN_CAP,
   sample,
   filterCampaigns,
+  campaignCountries,
   applySparseGuard,
   expandToLeaves,
   arrangeOnGraph,
@@ -75,6 +76,25 @@ const FIXTURES = [
 ];
 
 const slugs = (arr) => arr.map((c) => c.slug);
+
+// ── filter rail facets: year + country (2026-12-12) ─────────────────────────────
+const PLACES = [
+  rec('p1', { year: 2026, locations: ['Silent Rixdorf, Berlin · Germany'] }),
+  rec('p2', { year: 2024, locations: ['Carezzano, Colli Tortonesi · Italy'] }),
+  rec('p3', { year: 2026, locations: ['Volpedo, Alessandria · Italy', 'Montacuto, Alessandria · Italy'] }),
+  rec('p4', { year: 2025, locations: ['Krefeld'] }),
+];
+test('countries: text after the last " · ", de-duplicated; none without the separator', () => {
+  assert.deepEqual(campaignCountries(PLACES[0]), ['Germany']);
+  assert.deepEqual(campaignCountries(PLACES[2]), ['Italy']);
+  assert.deepEqual(campaignCountries(PLACES[3]), []);
+});
+test('filter: year (number or string) and country, OR within, AND across', () => {
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: [2026] })), ['p1', 'p3']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: ['2024', '2025'] })), ['p2', 'p4']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { country: ['italy'] })), ['p2', 'p3']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: [2026], country: ['Italy'] })), ['p3']);
+});
 
 // ── the pinned cap ────────────────────────────────────────────────────────────
 test('cap: CAMPAIGN_CAP is 42 (full icosahedron — muses left the globe)', () => {
@@ -345,4 +365,20 @@ test('arrange: empty pool → [], single-photo pool fills without throwing', () 
   assert.deepEqual(arrangeOnGraph([], adj, count), []);
   const one = arrangeOnGraph([{ slug: 'x', url: '/x/', hero: '/x/0' }], adj, count);
   assert.equal(one.length, count);
+});
+
+// ── expandToLeaves: per-load seed varies the globe (Memo, 2026-12-12) ────────────────────
+test('expandToLeaves: a seed keeps the hero, varies the photo pick + order; no seed = stable', () => {
+  const c = { slug: 'a', url: '/a/', hero: 'h.jpg', images: Array.from({ length: 20 }, (_, i) => `${i}.jpg`) };
+  const d = { slug: 'b', url: '/b/', hero: 'g.jpg', images: Array.from({ length: 20 }, (_, i) => `b${i}.jpg`) };
+  const plain1 = expandToLeaves([c, d]).map((l) => l.hero).join();
+  const plain2 = expandToLeaves([c, d]).map((l) => l.hero).join();
+  assert.equal(plain1, plain2, 'no seed → deterministic');
+  const keys = [1, 2, 3, 4, 5].map((s) => expandToLeaves([c, d], 42, 8, s).map((l) => l.hero).join());
+  assert.ok(new Set(keys).size > 1, 'different seeds give different globes');
+  for (const s of [1, 2, 3]) {
+    const heroes = expandToLeaves([c, d], 42, 8, s).map((l) => l.hero);
+    assert.ok(heroes.includes('h.jpg') && heroes.includes('g.jpg'), 'each campaign keeps its hero');
+    assert.equal(heroes.length, 16, 'same leaf count');
+  }
 });

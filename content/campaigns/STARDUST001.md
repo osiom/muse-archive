@@ -25,8 +25,9 @@ globeExclude:              # kept in the gallery, but never shown as a globe cir
 
 # Stardust factual block
 artist: Memose Vithana (Memo)
-partner: Cantine Volpi, Volpedo
+partner: Cantine Volpi (winery, Tortona)
 ngo: Anffas Tortona
+ngoUrl: https://www.instagram.com/anffas_nazionale/   # national Anffas profile; Tortona has none confirmed (Memo, 2026-12-11)
 fundSplit: 50% artist / 50% NGO   # per-cycle ratio, not a programme default
 fundsRaised:
 transferred:
@@ -36,7 +37,7 @@ transferred:
 event:
   name:
   date:
-  location: Cantine Volpi · Volpedo, Italy
+  location: Cascina La Zerba · Volpedo   # Memo, 2026-12-11
 ---
 
 ## The work
@@ -47,9 +48,9 @@ Memo, co-founder of cocoex and the artist behind this campaign, had worked with 
 
 ## The event
 
-Cantine Volpi · Volpedo, Italy · 2025
+Cascina La Zerba · Volpedo, Italy · 2025
 
-The paintings were shown at Cantine Volpi, the organic estate that had backed the programme from the start, with Anffas Tortona present to talk about the work they do: the cause meeting the people who came to see the art.
+The paintings were shown at Cascina La Zerba, the Volpi family's estate among the vineyards of Volpedo. The Tortona winery had backed the programme from the start, and Anffas Tortona was there to talk about the work they do: the cause meeting the people who came to see the art.
 
 ## The Comet
 

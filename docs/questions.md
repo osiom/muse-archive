@@ -55,14 +55,14 @@ see the 2026-06-23 section in [decisions.md](decisions.md). What's still open:
   (Sound · Imprint · Press · Accessibility; spec in `~/Documents/Claude/Projects/cocoex/
   satellite-widget-implementation.md`) belongs on **cocoex.xyz**, not here. Reasons: it is a
   fixed, draggable overlay at `z-index: 9999` that would fight the globe's drag/pinch gestures
-  and sit on top of the Filter/List pill rail; and the archive already has its own controls.
+  and sit on top of the Filter + Globe | List rail; and the archive already has its own controls.
   The archive keeps a plain footer link back to cocoex.xyz instead. Revisit only if the two sites
   share one nav shell, or if the archive gains sound (e.g. a listening layer for La Luna).
 
 - **Q · Landing intro redesign.** *Resolved 2026-12-05 (Memo chose direction A).* The
   full-screen "Muse Archive" intro overlay is gone. The globe now shows at once with a quiet
-  caption (Space Mono label "Muse Archive", one Canela line, a drag/tap hint) bottom-left on
-  desktop and centred above the pill row on mobile; it fades on the first pointer/wheel/key
-  interaction and is skipped when returning via "← Archive" (#archive). Space Mono is
+  caption (Space Mono label "Muse Archive", one Canela line, a drag/tap hint) top centre on
+  desktop (UX-8) and centred above the pill row on mobile; it fades on the first pointer/wheel/key
+  interaction and is skipped when returning via the "←" back link (#archive). Space Mono is
   self-hosted (`public/assets/fonts/`, OFL, Latin subset), not loaded from Google Fonts.
   Possible later step: direction C (a Muse-constellation entrance) once S003 is closed out.

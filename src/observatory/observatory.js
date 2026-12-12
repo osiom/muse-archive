@@ -14,7 +14,8 @@ import './observatory.css';
 import { Globe } from './globe.js';
 import { createStarfield } from '../webgl/starfield.js';
 import { createIntroStarfield } from '../webgl/intro-starfield.js';
-import { CAMPAIGN_CAP, makeSeed, sample, filterCampaigns, expandToLeaves } from './selection.js';
+import { createDustHalo } from './halo-dust.js';
+import { CAMPAIGN_CAP, makeSeed, sample, filterCampaigns, campaignCountries, expandToLeaves } from './selection.js';
 import { MUSES } from '../data.js';
 
 // BASE_URL is '/' in dev and '/museobservatory/' on the GitHub Pages subpath build (always
@@ -60,6 +61,8 @@ const CTA_HOOK = {
 // where a community imagines the change, then it's carried to an NGO). See content/campaigns/*.md.
 const CTA_BODY = "A Stardust turns an artist's work into Comets, sold to fund the cause. A Horizon gathers a community in a Future Lab to imagine the change and carry it to an NGO.";
 const CTA_CLOSE = 'Still waiting for its first campaign.';
+// The line under the List's "Muses without a campaign yet" title (Memo 2026-12-12: "start your campaign").
+const INVITE_SUB = 'Pick a muse to start your campaign.';
 const CTA_ACTION = 'Start';
 
 // A pre-filled mailto: to the cocoex address for a given cause (no backend, no third party).
@@ -98,6 +101,13 @@ let dormantCTAs = [];
 // Halo radius = geometric-equator projection × this. <1 pulls the ring in from the
 // radius-2 equator onto the PERCEIVED tile-cloud edge (round 6 — halo was oversized).
 const HALO_FIT = 0.70;
+// Halo style (UX-15, Memo 2026-12-12): 'dust' = the turning dust eclipse glow (halo-dust.js);
+// 'classic' = the earlier CSS ring (#observatory-halo), kept as a one-line way back.
+const HALO_STYLE = 'dust';
+const DUST_TURN = 1;   // dust turn per globe turn (about the vertical axis), 1 = the same rate
+// Phones (Memo): the globe's outline sits just off a narrow screen, so the dust would be lost there.
+// Below 768px its ring is pulled in to this share of the outline so the rim shows top and bottom.
+const DUST_PULL_NARROW = 0.85;
 
 let currentFocus = null; // the tile currently snapped to centre (drives tap → flip)
 
@@ -119,15 +129,20 @@ async function boot() {
     }));
   } catch (err) {
     console.error('[observatory] failed to load campaigns.json:', err);
+    document.documentElement.classList.remove('globe-boot'); // no globe coming: show the List
     return; // the static list intro stays; nothing else to show
   }
 
   // The list is the complete, honest archive (layer 4 find/scan view).
   renderList(campaigns);
+  // Header subtitle is static "Stardust and Horizon": the count was dropped (Memo, 2026-12-12).
+  const about = document.querySelector('.observatory-list-about');
+  if (about) about.textContent = CTA_BODY;
   // Dormant causes (no campaign yet) → CTA discs on the globe + an accessible invite block in the
   // list (G-H). Computed ONCE from the full archive so dormancy doesn't flicker with the sample.
   dormantCTAs = dormantMuseCTAs(realCampaigns(campaigns));
   renderInvite();
+  initRowHeat();
   // The globe is a BOUNDED view (decision G-A/S-1): a session-stable random sample of up to
   // 42 campaigns (the full icosahedron — muses left the globe, so no vertices are reserved).
   // makeSeed() keeps it stable within the visit, fresh next time. Filters replace this with
@@ -153,7 +168,7 @@ const MUSE_HEXES = Object.values(MUSE_HEX);
 const thumbUrl = (p) => (p ? p.replace(/\/([^/]+)\.[^.]+$/, '/thumb/$1.webp') : p);
 
 function buildItems(campaigns, { filtered = false } = {}) {
-  const items = expandToLeaves(campaigns).map((c) => ({
+  const items = expandToLeaves(campaigns, undefined, undefined, makeSeed()).map((c) => ({
     kind: 'campaign',
     title: c.title,
     cause: c.cause,
@@ -229,18 +244,60 @@ function buildItems(campaigns, { filtered = false } = {}) {
   return items;
 }
 
+// ── idle swipe hint (Memo, 2026-12-12) ──────────────────────────────────────────────────────
+// For visitors who look but don't know the globe turns: after HINT_FIRST_MS with no interaction a
+// white disc swipes across (CSS, .swipe-hint), then again every HINT_EVERY_MS, at most HINT_MAX
+// times. The first press, wheel or key anywhere removes it for good (same events as the caption).
+// It waits while the tab is hidden or the List / an open disc / the filter panel is showing, and
+// skips visitors back from a record page (#archive), who already know. The globe never moves.
+const HINT_FIRST_MS = 4000;
+const HINT_EVERY_MS = 8000;
+const HINT_MAX = 3;
+function initSwipeHint() {
+  const hint = document.getElementById('observatory-swipe-hint');
+  if (!hint || location.hash === '#archive') return;
+  const events = ['pointerdown', 'wheel', 'keydown'];
+  let shown = 0;
+  let timer = 0;
+  const busy = () => document.hidden
+    || document.body.classList.contains('list-view')
+    || document.body.classList.contains('flip-open')
+    || !!document.querySelector('.filter-panel.is-open');
+  const play = () => {
+    if (busy()) { timer = setTimeout(play, HINT_EVERY_MS); return; }   // try again later; not counted
+    hint.hidden = false;
+    hint.classList.remove('is-playing');
+    void hint.offsetWidth;                     // restart the CSS animation
+    hint.classList.add('is-playing');
+    if (++shown < HINT_MAX) timer = setTimeout(play, HINT_EVERY_MS);
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    hint.remove();
+    events.forEach((e) => window.removeEventListener(e, stop));
+  };
+  events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+  timer = setTimeout(play, HINT_FIRST_MS);
+}
+
 // ── globe caption (intro direction A, 2026-12-05) ─────────────────────────────────────────
 // Replaced the full-screen intro overlay: the globe shows at once, with a quiet caption
 // (label · one line · how-to hint) that fades on the visitor's first interaction with the page.
-// Visitors arriving back from a record page ("← Archive" carries #archive) are already oriented,
+// Visitors arriving back from a record page (the "←" back link carries #archive) are already oriented,
 // so they never see it; the hash is dropped from the URL either way.
+// Once per browser session (Memo, 2026-12-10): a refresh doesn't bring it back; closing and
+// reopening the browser does. sessionStorage can throw (blocked storage) → then it just shows.
+const CAPTION_SEEN_KEY = 'muse-caption-seen';
 function initCaption() {
   const caption = document.getElementById('observatory-caption');
   const cameFromArchive = location.hash === '#archive';
   if (cameFromArchive) history.replaceState(null, '', location.pathname + location.search);
-  if (!caption || cameFromArchive) return;
+  let seen = false;
+  try { seen = sessionStorage.getItem(CAPTION_SEEN_KEY) === '1'; } catch { /* storage blocked */ }
+  if (!caption || cameFromArchive || seen) return;
 
   caption.hidden = false;
+  try { sessionStorage.setItem(CAPTION_SEEN_KEY, '1'); } catch { /* storage blocked */ }
   const events = ['pointerdown', 'wheel', 'keydown'];
   const fade = () => {
     caption.classList.add('is-faded');
@@ -261,6 +318,7 @@ function maybeInitGlobe(landing, allCampaigns) {
 
   // Globe caption: only on the globe path (list-only visitors never see it; the list explains
   // itself). It sits over the live globe and fades on the first interaction.
+  initSwipeHint();   // before initCaption, which drops the #archive hash it also reads
   initCaption();
 
   const canvas = document.getElementById('observatory-globe');
@@ -276,6 +334,10 @@ function maybeInitGlobe(landing, allCampaigns) {
   const cloud = createIntroStarfield('observatory-cloud');
   cloud.init();
   const halo = document.getElementById('observatory-halo');
+  const dustCanvas = HALO_STYLE === 'dust' ? document.getElementById('observatory-dust') : null;
+  const dust = dustCanvas ? createDustHalo(dustCanvas) : null;
+  if (dust) document.body.classList.add('halo-dust');
+  let dustAngle = 0;
 
   // mobile sits closer (camera too far at the desktop default on a narrow viewport).
   // Round 8 — one default for all devices: the focused-tile screen size as a fraction of the
@@ -303,6 +365,13 @@ function maybeInitGlobe(landing, allCampaigns) {
           const r = globe.getSphereScreenRadius?.();
           const fit = r ? r * HALO_FIT : 0;
           if (fit && Math.abs(fit - lastHaloR) > 0.5) { halo.style.setProperty('--halo-r', Math.round(fit) + 'px'); lastHaloR = fit; }
+        }
+        // the dust turns with the globe: its spin about the vertical axis (a sideways drag + its
+        // coast) becomes a turn about the screen centre.
+        if (dust) {
+          const c = globe.control;
+          if (c) dustAngle += c.rotationVelocity * 2 * Math.PI * c.rotationAxis[1] * DUST_TURN;
+          dust.update(lastHaloR * (innerWidth < 768 ? DUST_PULL_NARROW : 1), dustAngle);
         }
       },
     });
@@ -712,34 +781,60 @@ function initFlip(canvas, globe) {
 //    the sparse-set guard (A-4, which force-shows the list when a filter matches too few).
 //    The button is found by id internally so apply() can call this without threading it.
 function setListView(on, globe) {
-  const btn = document.getElementById('observatory-view-toggle');
   document.body.classList.toggle('list-view', on);
   // Scroll-lock lives on <html>: clear it for the list (document scrolls), re-lock for the globe.
   document.documentElement.style.overflow = on ? '' : 'hidden';
   if (on) {
     globe?.freeze();
-    if (btn) {
-      btn.setAttribute('aria-pressed', 'true');
-      const label = btn.querySelector('.view-pill-label');
-      if (label) label.textContent = 'Globe';
-    }
   } else {
     globe?.thaw();
     // the canvas was display:none → re-measure on the way back (mirrors maybeInitGlobe).
     globe?.resize();
-    if (btn) {
-      btn.setAttribute('aria-pressed', 'false');
-      const label = btn.querySelector('.view-pill-label');
-      if (label) label.textContent = 'List';
-    }
+  }
+  syncViewToggle(on);
+}
+
+// Globe | List toggle (2026-12-12): each option is a pressed/unpressed button; the thumb slides
+// under the pressed one (its width + offset measured, so the two labels can differ in length).
+function syncViewToggle(listOn) {
+  const group = document.getElementById('observatory-view-toggle');
+  if (!group) return;
+  let pressed = null;
+  for (const b of group.querySelectorAll('.view-opt')) {
+    const on = (b.dataset.view === 'list') === listOn;
+    b.setAttribute('aria-pressed', String(on));
+    if (on) pressed = b;
+  }
+  const thumb = group.querySelector('.view-thumb');
+  if (thumb && pressed) {
+    thumb.style.width = `${pressed.offsetWidth}px`;
+    thumb.style.transform = `translateX(${pressed.offsetLeft - 3}px)`;   // 3 = the toggle's padding
   }
 }
 
 function initViewToggle(globe) {
-  const btn = document.getElementById('observatory-view-toggle');
-  if (!btn) return;
-  btn.addEventListener('click', () => {
-    setListView(!document.body.classList.contains('list-view'), globe);
+  const group = document.getElementById('observatory-view-toggle');
+  if (!group) return;
+  group.addEventListener('click', (e) => {
+    const b = e.target.closest('.view-opt');
+    if (!b) return;
+    const toList = b.dataset.view === 'list';
+    if (toList !== document.body.classList.contains('list-view')) setListView(toList, globe);
+  });
+  // place the thumb once the fonts have laid the labels out (and again if they swap late)
+  syncViewToggle(document.body.classList.contains('list-view'));
+  document.fonts?.ready.then(() => syncViewToggle(document.body.classList.contains('list-view')));
+  window.addEventListener('resize', () => syncViewToggle(document.body.classList.contains('list-view')));
+
+  // A1 (2026-12-11): on the globe the list is sr-only-clipped but its links stay focusable, so
+  // Tab past the pills landed on invisible links. Keyboard focus entering the list now switches
+  // the page to the List view, so the focused row is visible. Screen readers still read the list
+  // in place; the List/Globe pill switches back.
+  const list = document.getElementById('observatory-list');
+  list?.addEventListener('focusin', (e) => {
+    if (document.body.classList.contains('list-view')) return;
+    setListView(true, globe);
+    e.target.scrollIntoView?.({ block: 'nearest' });
   });
 }
 
@@ -757,114 +852,120 @@ function initFilters(globe, allCampaigns) {
   const wrap = document.querySelector('.filter-wrap');
   if (!toggle || !panel || !wrap) return;
 
-  // Class-driven open/close (was the `hidden` attribute). Removing `hidden` hands visibility to
-  // CSS (`.filter-panel` stays hidden until `.is-open`), so the grow/fade animates on EVERY iOS
-  // version — `@starting-style`/`allow-discrete` only fire on iOS Safari 18+. The `hidden`
-  // attribute stays in the HTML as the no-JS fallback (the panel's contents are JS-built anyway).
+  // Filter rail (option B, Memo 2026-12-12): no card. Two rows of dark comet-style chips that
+  // swipe sideways, sitting just above the pills, so the globe stays in view; a live result line
+  // under them. Class-driven open/close (.is-open) so the fade animates on every iOS version; the
+  // `hidden` attribute stays in the HTML as the no-JS fallback.
   panel.removeAttribute('hidden');
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', 'Filters');
   const isOpen = () => panel.classList.contains('is-open');
 
   const pool = allCampaigns.filter((c) => !c.filler); // real entries only
-  // muse/type/status are MULTI-select → arrays (OR within a group; groups AND — see filterCampaigns).
-  // geo stays a single free-text query. An empty array = the group doesn't constrain.
-  const facets = { muse: [], type: [], status: [], geo: '' };
+  // Every group is multi-select: OR within a group, AND across groups (see filterCampaigns).
+  const facets = { muse: [], type: [], status: [], year: [], country: [] };
   const seed = makeSeed(); // reuse the session seed so "clear" returns the SAME landing sample
 
-  // Derive the option sets from the data (only offer facets that exist).
-  const uniq = (key) => [...new Set(pool.map((c) => c[key]).filter(Boolean))];
-  const muses = uniq('muse');
-  const types = uniq('type');
-  const statuses = uniq('status');
-  const museHex = (m) => {
-    const found = pool.find((c) => c.muse === m);
-    return found?.hex || MUSE_HEX[m] || '#888';
+  // Option sets come from the data, so only real values are offered.
+  const uniq = (vals) => [...new Set(vals.filter((v) => v != null && v !== ''))];
+  const options = {
+    muse: uniq(pool.map((c) => c.muse)),
+    type: uniq(pool.map((c) => c.type)),
+    status: uniq(pool.map((c) => c.status)),
+    year: uniq(pool.map((c) => c.year)).sort((x, y) => y - x).map(String),
+    country: uniq(pool.flatMap(campaignCountries)).sort(),
   };
+  const titleCase = (v) => String(v).charAt(0).toUpperCase() + String(v).slice(1);
+  const labelFor = {
+    muse: titleCase,
+    type: (t) => TYPE_LABEL[t] || titleCase(t),
+    status: (st) => STATUS_LABEL[st] || titleCase(st),
+    year: String,
+    country: String,
+  };
+  const groupName = { muse: 'Muse', type: 'Comet collab', status: 'Status', year: 'Year', country: 'Country' };
+  const museHex = (m) => pool.find((c) => c.muse === m)?.hex || MUSE_HEX[m] || '#888';
 
-  const chip = (group, value, label, dotHex) => {
+  const chip = (key, value) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'filter-chip';
-    b.dataset.group = group;
+    b.dataset.group = key;
     b.dataset.value = value;
     b.setAttribute('aria-pressed', 'false');
-    // Muse chips carry the masked muse glyph (the list-page marker) tinted to the muse hue;
-    // type/status chips are text-only. --chip on the BUTTON drives both the glyph tint and the
-    // selected-state underline (custom props inherit down, not up).
     let marker = '';
-    if (dotHex) {
-      b.style.setProperty('--chip', dotHex);
-      if (group === 'muse') {
-        b.style.setProperty('--glyph', `url('${esc(withBase('/assets/images/muse/' + value + '-white.png'))}')`);
-        marker = '<span class="filter-chip-glyph" aria-hidden="true"></span>';
-      }
+    if (key === 'muse') {
+      // the muse glyph, tinted to its hue (the list-page marker)
+      b.style.setProperty('--chip', museHex(value));
+      b.style.setProperty('--glyph', `url('${esc(withBase('/assets/images/muse/' + value + '-white.png'))}')`);
+      marker = '<span class="filter-chip-glyph" aria-hidden="true"></span>';
     }
-    b.innerHTML = marker + `<span>${esc(label)}</span>`;
+    b.innerHTML = `${marker}<span class="filter-chip-label">${esc(labelFor[key](value))}</span><span class="filter-chip-n" aria-hidden="true"></span>`;
     return b;
   };
 
-  const group = (label, key, values, labelFor, dotFor) => {
-    if (!values.length) return null;
-    const g = document.createElement('div');
-    g.className = 'filter-group';
-    g.innerHTML = `<span class="filter-group-label">${esc(label)}</span>`;
-    const chips = document.createElement('div');
-    chips.className = 'filter-chips';
-    for (const v of values) chips.appendChild(chip(key, v, labelFor(v), dotFor ? dotFor(v) : null));
-    g.appendChild(chips);
-    return g;
-  };
+  const rail = document.createElement('div');
+  rail.className = 'filter-rail';
+  // row 1: who and how (muse, comet collab); row 2: state, when, where
+  for (const keys of [['muse', 'type'], ['status', 'year', 'country']]) {
+    const row = document.createElement('div');
+    row.className = 'filter-row';
+    for (const key of keys) {
+      if (!options[key].length) continue;
+      const g = document.createElement('div');
+      g.className = 'filter-group';
+      g.setAttribute('role', 'group');
+      g.setAttribute('aria-label', groupName[key]);
+      for (const v of options[key]) g.appendChild(chip(key, v));
+      row.appendChild(g);
+    }
+    rail.appendChild(row);
+  }
+  panel.appendChild(rail);
 
-  // Top "Clear" — a compact reset sitting ABOVE the Muse group, so the escape hatch is the
-  // first thing in the panel (the footer "Clear all" stays as the bottom peer). Both call the
-  // same clearAll(); this one is hidden until a filter is active (kept in sync in apply()).
-  const topClear = document.createElement('div');
-  topClear.className = 'filter-topclear';
-  topClear.innerHTML = '<button type="button" class="filter-clear filter-clear-top" hidden>Clear</button>';
-  panel.appendChild(topClear);
-  const topClearBtn = topClear.querySelector('.filter-clear-top');
+  // result line: "1 of 4 · Clear" while filtering, the plain total otherwise
+  const result = document.createElement('div');
+  result.className = 'filter-result';
+  result.innerHTML = '<span class="filter-count" aria-live="polite"></span><button type="button" class="filter-clear" hidden>Clear</button>';
+  panel.appendChild(result);
+  const countEl = result.querySelector('.filter-count');
+  const clearBtn = result.querySelector('.filter-clear');
+  const pillCount = toggle.querySelector('.filter-pill-count');
 
-  const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const gMuse = group('Muse', 'muse', muses, (m) => titleCase(m), museHex);
-  const gType = group('comet-collab', 'type', types, (t) => TYPE_LABEL[t] || titleCase(t));
-  const gStatus = group('Status', 'status', statuses, (s) => STATUS_LABEL[s] || titleCase(s));
-  [gMuse, gType, gStatus].forEach((g) => g && panel.appendChild(g));
+  const activeCount = () => Object.values(facets).reduce((n, arr) => n + arr.length, 0);
 
-  // geo: a free text box (substring over locations[]) — A-1 structured geo isn't built yet.
-  const geoWrap = document.createElement('div');
-  geoWrap.className = 'filter-group';
-  geoWrap.innerHTML = '<span class="filter-group-label">Place</span>';
-  const geoInput = document.createElement('input');
-  geoInput.type = 'search';
-  geoInput.className = 'filter-geo';
-  geoInput.placeholder = 'e.g. Berlin, Italy…';
-  geoInput.setAttribute('aria-label', 'Filter by place');
-  geoWrap.appendChild(geoInput);
-  panel.appendChild(geoWrap);
-
-  // Footer is just the match count now — the single "Clear" lives at the TOP of the panel.
-  const footer = document.createElement('div');
-  footer.className = 'filter-footer';
-  footer.innerHTML = '<span class="filter-count"></span>';
-  panel.appendChild(footer);
-  const countEl = footer.querySelector('.filter-count');
-
-  const isActive = () => facets.muse.length || facets.type.length || facets.status.length || facets.geo.trim();
-
-  const apply = () => {
-    const active = isActive();
+  // render = false only for the first paint of the counts: the landing globe + list are already
+  // drawn by boot(), so re-setting them here would rebuild the globe for nothing.
+  const apply = (render = true) => {
+    const n = activeCount();
+    const active = n > 0;
     // No filter → the session-random landing sample. Any filter → the true matching set (S-2).
     const matched = active ? filterCampaigns(pool, facets) : pool;
     const forGlobe = active ? matched.slice(0, CAMPAIGN_CAP) : sample(pool, CAMPAIGN_CAP, seed);
-    // When a filter is active the globe is a FOCUSED view — the other causes' dormant CTA discs
-    // would just be noise, so buildItems fills the surplus with inert spacers instead (Memo).
-    const items = buildItems(forGlobe, { filtered: !!active });
-    globe.setItems(items);
-    renderList(active ? matched : allCampaigns);
-    countEl.textContent = active ? `${matched.length} match${matched.length === 1 ? '' : 'es'}` : '';
-    topClearBtn.hidden = !active;
-    wrap.classList.toggle('is-open', isOpen());
-    // Filtering never changes the view — the globe is the archive to explore, so a filter
-    // stays on the globe (even at 1–2 matches). Switching to the list is left to the toggle.
+    // A filtered globe is a FOCUSED view: no dormant CTA discs, inert spacers instead (Memo).
+    if (render) {
+      globe.setItems(buildItems(forGlobe, { filtered: active }));
+      renderList(active ? matched : allCampaigns);
+    }
+
+    // per-chip counts: how many campaigns that option gives with the OTHER groups as they are;
+    // options that would give none fade (still pressable, so nothing feels broken)
+    for (const b of panel.querySelectorAll('.filter-chip')) {
+      const { group: key, value } = b.dataset;
+      const k = filterCampaigns(pool, { ...facets, [key]: [value] }).length;
+      b.querySelector('.filter-chip-n').textContent = String(k);
+      b.classList.toggle('is-empty', k === 0 && b.getAttribute('aria-pressed') !== 'true');
+    }
+
+    countEl.textContent = active
+      ? `${matched.length} of ${pool.length}`
+      : `${pool.length} campaign${pool.length === 1 ? '' : 's'}`;
+    clearBtn.hidden = !active;
+    // the pill says a filter is on even when the rail is closed
+    toggle.classList.toggle('has-filter', active);
+    if (pillCount) pillCount.textContent = active ? ` · ${n}` : '';
+    toggle.setAttribute('aria-label', active ? `Filter campaigns, ${n} active` : 'Filter campaigns');
+    wrap.classList.toggle('is-open', isOpen() || active);
   };
 
   panel.addEventListener('click', (e) => {
@@ -873,41 +974,33 @@ function initFilters(globe, allCampaigns) {
     const { group: key, value } = b.dataset;
     const sel = facets[key];
     const at = sel.indexOf(value);
-    if (at === -1) sel.push(value); else sel.splice(at, 1); // multi-select per group, toggle in/out
-    for (const sib of panel.querySelectorAll(`.filter-chip[data-group="${key}"]`)) {
-      sib.setAttribute('aria-pressed', String(sel.includes(sib.dataset.value)));
-    }
+    if (at === -1) sel.push(value); else sel.splice(at, 1);
+    b.setAttribute('aria-pressed', String(at === -1));
     apply();
   });
 
-  let geoT;
-  geoInput.addEventListener('input', () => {
-    clearTimeout(geoT);
-    geoT = setTimeout(() => { facets.geo = geoInput.value; apply(); }, 180);
-  });
-
-  const clearAll = () => {
-    facets.muse = [];
-    facets.type = [];
-    facets.status = [];
-    facets.geo = '';
-    geoInput.value = '';
+  clearBtn.addEventListener('click', () => {
+    for (const key of Object.keys(facets)) facets[key] = [];
     for (const c of panel.querySelectorAll('.filter-chip')) c.setAttribute('aria-pressed', 'false');
     apply();
-  };
-  topClearBtn.addEventListener('click', clearAll);
+    toggle.focus();
+  });
 
   const setOpen = (open) => {
     panel.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', String(open));
-    wrap.classList.toggle('is-open', open || isActive());
+    wrap.classList.toggle('is-open', open || activeCount() > 0);
+    if (open) for (const r of panel.querySelectorAll('.filter-row')) r.scrollLeft = 0;
   };
   toggle.addEventListener('click', () => setOpen(!isOpen()));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setOpen(false); });
-  // click anywhere outside the rail (pill + panel) closes the open panel
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen()) { setOpen(false); toggle.focus(); }
+  });
+  // click anywhere outside the rail (pills + chips) closes it
   document.addEventListener('pointerdown', (e) => {
     if (isOpen() && !wrap.contains(e.target)) setOpen(false);
   });
+  apply(false);
 }
 
 // ── accessible list fallback (REQUIRED — screen reader / keyboard / reduced-motion
@@ -931,6 +1024,77 @@ function listSort(a, b) {
   return (a.number ?? 99) - (b.number ?? 99);
 }
 
+// Two-faced rows (Memo, 2026-12-11): the front is the row as it reads; the back is the SAME
+// content in the inverse colourway, revealed by the heat hover / keyboard focus (CSS +
+// initRowHeat). The back is aria-hidden, so the link's accessible name comes once.
+function rowFaces(html) {
+  return `<span class="row-card"><span class="row-face row-front">${html}</span>`
+    + `<span class="row-face row-back" aria-hidden="true">${html}</span></span>`;
+}
+
+// ── heat hover for the list rows (Memo, 2026-12-11; see observatory.css "Heat row") ───────────
+// Each row's heat climbs while the pointer rests on it and cools when it leaves. Heat runs
+// linearly in time; what you SEE is eased: --glow (warmth around the cursor) follows a smoothstep
+// from the start, and --reveal (the soft-edged inverse circle spreading from the cursor) only
+// begins at 40% heat and follows a smootherstep, so the row deepens gradually rather than snapping
+// black. Full turn ≈ 2.4 s of resting; cooling ≈ 1.3 s. Delegated on <main>, so rows re-rendered by
+// the filters keep working. Off for touch and reduced motion (the CSS fade stays).
+const HEAT_RISE_S = 2.4;
+const HEAT_FALL_S = 1.3;
+const HEAT_REVEAL_FROM = 0.4;
+function initRowHeat() {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const main = document.getElementById('observatory-list');
+  if (!main) return;
+  document.body.dataset.rowHover = 'heat';
+
+  const rows = new Map();   // link → { heat, on }
+  let raf = 0, last = 0;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - (last || now)) / 1000);
+    last = now;
+    let busy = false;
+    for (const [link, st] of rows) {
+      st.heat = Math.max(0, Math.min(1, st.heat + (st.on ? dt / HEAT_RISE_S : -dt / HEAT_FALL_S)));
+      const glow = smooth(Math.min(1, st.heat / 0.7));
+      const rev = smoother(Math.max(0, (st.heat - HEAT_REVEAL_FROM) / (1 - HEAT_REVEAL_FROM)));
+      const r = link.getBoundingClientRect();
+      const full = Math.hypot(r.width, r.height) + 140;   // + the feather, so the edge clears the row
+      link.style.setProperty('--glow', glow.toFixed(3));
+      link.style.setProperty('--reveal', (rev * full).toFixed(1) + 'px');
+      if (!st.on && st.heat === 0) rows.delete(link);
+      else if (st.on ? st.heat < 1 : st.heat > 0) busy = true;   // still warming or still cooling
+    }
+    raf = busy ? requestAnimationFrame(tick) : 0;
+    if (!raf) last = 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const linkOf = (e) => e.target.closest?.('a.observatory-list-link');
+
+  main.addEventListener('pointermove', (e) => {
+    const link = linkOf(e);
+    if (!link) return;
+    const face = link.querySelector('.row-front');
+    const r = (face || link).getBoundingClientRect();
+    link.style.setProperty('--hx', (e.clientX - r.left).toFixed(0) + 'px');
+    link.style.setProperty('--hy', (e.clientY - r.top).toFixed(0) + 'px');
+    const st = rows.get(link) || { heat: 0, on: false };
+    if (link.dataset.heroBlur && !link.style.getPropertyValue('--hero-blur')) {
+      link.style.setProperty('--hero-blur', `url('${link.dataset.heroBlur}')`);
+    }
+    st.on = true; rows.set(link, st); kick();
+  });
+  main.addEventListener('pointerout', (e) => {
+    const link = linkOf(e);
+    if (!link || link.contains(e.relatedTarget)) return;
+    const st = rows.get(link);
+    if (st) { st.on = false; kick(); }
+  });
+}
+
 function listRow(c) {
   const li = document.createElement('li');
   li.className = 'observatory-list-item';
@@ -939,6 +1103,9 @@ function listRow(c) {
   inner.className = 'observatory-list-link';
   if (c.url) inner.href = c.url;
   if (c.hex) inner.style.setProperty('--accent', c.hex);
+  // Heat hover image: the build's pre-blurred hero (thumbs.mjs). Only the path rides on the row;
+  // initRowHeat sets it as --hero-blur on the first hover, so nothing loads before that.
+  if (c.hero) inner.dataset.heroBlur = withBase(c.hero.replace(/[^/]+$/, 'thumb/hero-blur.webp'));
 
   const typeLabel = c.type === 'horizon' ? 'Horizon' : 'Stardust';
   const num = typeof c.number === 'number' ? ` ${String(c.number).padStart(3, '0')}` : '';
@@ -950,7 +1117,7 @@ function listRow(c) {
     ? `<span class="observatory-list-glyph" style="--glyph:url('${esc(withBase('/assets/images/muse/' + c.muse + '-white.png'))}')" aria-hidden="true"></span>`
     : '<span class="observatory-list-chip" aria-hidden="true"></span>';
 
-  inner.innerHTML = `
+  inner.innerHTML = rowFaces(`
     ${marker}
     <span class="observatory-list-text">
       <span class="observatory-list-eyebrow">${esc(eyebrow)}</span>
@@ -958,7 +1125,7 @@ function listRow(c) {
       ${meta ? `<span class="observatory-list-meta">${esc(meta)}</span>` : ''}
     </span>
     ${c.url ? '<span class="observatory-list-go" aria-hidden="true">→</span>' : '<span class="observatory-list-soon">soon</span>'}
-  `;
+  `);
 
   li.appendChild(inner);
   return li;
@@ -969,10 +1136,11 @@ function renderList(campaigns) {
   if (!ul) return;
   ul.innerHTML = '';
 
-  // globe-only density tiles aren't real archive entries — keep the list honest (A-4). Closed
-  // campaigns are hidden from the list entirely (Memo): the list is a forward-looking board of
-  // what's upcoming/ongoing, with the "muses without a campaign yet" invite section beneath it.
-  const rows = campaigns.filter((c) => !c.filler && c.status !== 'closed').slice().sort(listSort);
+  // globe-only density tiles aren't real archive entries — keep the list honest (A-4). Every real
+  // campaign is listed, closed included (Memo, 2026-12-07): the list is the non-globe, accessible
+  // path to the whole archive. listSort orders upcoming → ongoing → closed (newest first); the
+  // "muses without a campaign yet" invite section sits beneath it.
+  const rows = campaigns.filter((c) => !c.filler).slice().sort(listSort);
 
   rows.forEach((c, i) => {
     const li = listRow(c);
@@ -1008,25 +1176,29 @@ function renderInvite() {
 
   // Rows reuse the archive's OWN markup (.observatory-list-*) so they're visually identical to the
   // real list — the muse glyph "logo", the eyebrow/name/meta stack, the go arrow, and all the
-  // list-inverse + glass-hover styling come for free. Mapping: eyebrow = cause · "No campaign yet"
-  // (the archive's type·cause·status rhythm), name = muse name (matches the flip headline), meta =
-  // the muse's myth hook. The link is the mailto: (not a record-page href).
+  // list-inverse + glass-hover styling come for free. Mapping: eyebrow = the cause alone (the section
+  // title already says "without a campaign yet", Memo 2026-12-12), name = muse name (matches the flip
+  // headline), meta = the muse's myth hook, then the same bare "→" as the campaign rows (no "Start").
+  // The link is the mailto: (not a record-page href); its aria-label says so, since the row text no
+  // longer does.
   const rows = dormantCTAs.map((cta) => `
     <li class="observatory-list-item">
-      <a class="observatory-list-link" href="${esc(cta.action)}" style="--accent:${esc(cta.hex)}">
+      <a class="observatory-list-link" href="${esc(cta.action)}" style="--accent:${esc(cta.hex)}"
+         aria-label="${esc(`${cta.museName}, ${cta.cause}: start a campaign by email`)}">${rowFaces(`
         <span class="observatory-list-glyph" style="--glyph:url('${esc(cta.symbol)}')" aria-hidden="true"></span>
         <span class="observatory-list-text">
-          <span class="observatory-list-eyebrow">${esc(cta.cause)} · No campaign yet</span>
+          <span class="observatory-list-eyebrow">${esc(cta.cause)}</span>
           <span class="observatory-list-name">${esc(cta.museName)}</span>
           <span class="observatory-list-meta">${esc(cta.hook)}</span>
         </span>
-        <span class="observatory-list-go" aria-hidden="true">Start →</span>
+        <span class="observatory-list-go" aria-hidden="true">→</span>`)}
       </a>
     </li>`).join('');
 
   section.innerHTML = `
     <h2 id="observatory-invite-title" class="observatory-invite-title">Muses without a campaign yet</h2>
-    <p class="observatory-invite-intro">${esc(CTA_BODY)}</p>
+    <p class="observatory-invite-sub">${esc(INVITE_SUB)}</p>
+    <span class="observatory-invite-rule" aria-hidden="true"></span>
     <ul class="observatory-list-items">${rows}</ul>`;
   section.hidden = false;
 }

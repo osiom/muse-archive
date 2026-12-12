@@ -1,4 +1,5 @@
 ---
+# Parked 2026-12-07 (Memo): charter on hold. Move back to content/campaigns/ to republish.
 title: Manifesto                   # voice-safe public title (avoids "decentralised/DAO" — see plan §8.9)
 muse:                              # intentionally blank — cause assigned later (charter not final, plan §8.9); no muse → neutral placeholder tile
 status: upcoming

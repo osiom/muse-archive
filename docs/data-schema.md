@@ -62,7 +62,8 @@ globeExclude: []                   # OPTIONAL — bare filenames kept in the gal
 > generates a **web-sized WebP** next to each hero/gallery photo (`assets/images/<slug>/web/<name>.webp`,
 > long edge **≤1600px**, quality ~80) and the record template references *those*. **Globe thumbnails**
 > are the same idea at circle scale: a **512px WebP** (`assets/images/<slug>/thumb/<name>.webp`) the
-> globe loads instead of the full photo. Both are generated automatically at dev start and on build
+> globe loads instead of the full photo. The hero also gets `thumb/hero-blur.webp` (360px, pre-blurred),
+the List row's heat-hover image (V-17). Both are generated automatically at dev start and on build
 > (`vite-plugin-observatory.mjs` `buildStart` → `scripts/observatory/{variants,thumbs}.mjs`),
 > **cached** (skip if newer than source), **gitignored** (regenerated, never committed), and
 > non-fatal (a missing thumb → a plain muse-colour disc; a missing variant → the original). Authors
@@ -119,8 +120,9 @@ globeExclude: []                   # OPTIONAL — bare filenames kept in the gal
 
 ```yaml
 artist: Memose Vithana (Memo)
-partner: Cantine Volpi, Volpedo
+partner: Cantine Volpi (winery, Tortona)
 ngo: Anffas Tortona
+ngoUrl: https://www.instagram.com/anffas_nazionale/   # optional
 fundSplit: 50% artist / 50% NGO
 fundsRaised:
 transferred: { amount: €2,500, to: Anffas Tortona, date: 2025-12-11 }
@@ -132,11 +134,17 @@ event: { name: , date: , location: }
 ```yaml
 host: Pro Loco Carezzano
 partner: Slow Food Tortona
+partnerUrl: https://www.instagram.com/slowfoodterrederthona/   # optional
 festival: { name: Vinili e Vinelli, date: September 2024, location: Carezzano }
 embeddedArtist: Memose Vithana (Memo)
 participants: { total: 34, community: 33, embeddedArtists: 1, nationalities: 10 }
 question: How do we imagine models of sustainable tourism for the Colli Tortonesi?
 ```
+
+**Outside links (optional, UX-9).** `ngoUrl:` (Stardust) and `partnerUrl:` (either type, used when
+there is a single partner) turn the NGO / partner name into a link, in the facts card and the
+Stardust Choose step. https only (anything else renders as plain text), opens in a new tab with
+"(opens in a new tab)" for screen readers. Blank → plain text.
 
 ### Body (markdown)
 
@@ -183,7 +191,7 @@ The complete index — *every* campaign, no sampling/filtering at build time.
 
 ## Record-page head + sitemap (generated, not authored)
 
-`record-template.mjs` writes each page's `<head>` from the frontmatter: `<title>` (`Title · cocoex
+`record-template.mjs` writes each page's `<head>` from the frontmatter: `<title>` (`Title · Muse
 Archive`), meta description, `canonical`, Open Graph + X tags (title, the index `summary` as the
 description, the hero's `web/*.webp` as the share image), and the favicon set. Absolute URLs use
 `SITE_URL` (`https://archive.cocoex.xyz/`, exported from the template). Bare ISO dates in the

@@ -107,7 +107,16 @@ export function sample(campaigns, n = CAMPAIGN_CAP, seed = 0) {
  * @param {number} [perCampaignCap=GLOBE_LEAVES_PER_CAMPAIGN] Max leaves any one campaign contributes.
  * @returns {object[]} New array of leaf records ({ ...campaign, hero: <photo|null> }), length <= cap.
  */
-export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = GLOBE_LEAVES_PER_CAMPAIGN) {
+// seed (optional, Memo 2026-12-12 "a different random globe after every refresh"): picks WHICH of
+// a campaign's photos become leaves (hero always kept) and shuffles the final leaf order, so each
+// page load shows a different mix. No seed → the original deterministic order (tests). buildItems always passes the load's seed, filters included.
+export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = GLOBE_LEAVES_PER_CAMPAIGN, seed = null) {
+  const rand = seed == null ? null : mulberry32(seed >>> 0);
+  const shuffled = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
   const list = Array.isArray(campaigns) ? campaigns : [];
   const max = Math.max(0, Math.floor(cap));
   const perC = Math.max(1, Math.floor(perCampaignCap)); // always at least the hero/placeholder leaf
@@ -117,7 +126,8 @@ export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = G
     const exclude = new Set(Array.isArray(c.globeExclude) ? c.globeExclude : []);
     const photos = [c.hero, ...(Array.isArray(c.images) ? c.images : [])]
       .filter((p) => p != null && p !== '' && !exclude.has(p));
-    const uniq = [...new Set(photos)];
+    let uniq = [...new Set(photos)];
+    if (rand && uniq.length > 1) uniq = [uniq[0], ...shuffled(uniq.slice(1))]; // hero first, rest random
     return { c, photos: uniq.length ? uniq : [null] }; // [null] = one placeholder leaf
   });
   // rounds = the most any campaign contributes, bounded by the per-campaign cap.
@@ -130,7 +140,7 @@ export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = G
       if (leaves.length >= max) break;
     }
   }
-  return leaves;
+  return rand ? shuffled(leaves) : leaves;
 }
 
 /**
@@ -225,6 +235,23 @@ export function arrangeOnGraph(pool, adjacency, count) {
  * @param {object} c A campaign record.
  * @returns {string[]} All non-empty geo strings for the record.
  */
+/**
+ * The countries a campaign took place in, read from its display locations: the text after the
+ * last " · " ("Silent Rixdorf, Berlin · Germany" → "Germany"). De-duplicated, order kept. A
+ * location without the separator gives no country. Pure.
+ * @param {object} c A CampaignIndex record.
+ * @returns {string[]}
+ */
+export function campaignCountries(c) {
+  const out = [];
+  for (const place of Array.isArray(c?.locations) ? c.locations : []) {
+    if (typeof place !== 'string') { if (place?.country) out.push(String(place.country)); continue; }
+    const at = place.lastIndexOf(' · ');
+    if (at !== -1) out.push(place.slice(at + 3).trim());
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
 function geoFields(c) {
   const out = [];
   if (Array.isArray(c.locations)) out.push(...c.locations);
@@ -283,14 +310,18 @@ function wantedSet(value) {
  * is NOT capped here — capping is the caller's job (feed the result through sample() or slice
  * to CAMPAIGN_CAP for the globe). Pure.
  * @param {object[]} campaigns The full campaign list.
- * @param {{muse?:string|string[], type?:string|string[], geo?:string, status?:string|string[]}} [facets]
+ * `year` (numbers or strings) and `country` (see campaignCountries) work the same way as the other
+ * multi-select groups (filter rail, Memo 2026-12-12).
+ * @param {{muse?:string|string[], type?:string|string[], geo?:string, status?:string|string[], year?:(string|number)[], country?:string[]}} [facets]
  * @returns {object[]} New filtered array, uncapped, original order.
  */
-export function filterCampaigns(campaigns, { muse, type, geo, status } = {}) {
+export function filterCampaigns(campaigns, { muse, type, geo, status, year, country } = {}) {
   const list = Array.isArray(campaigns) ? campaigns : [];
   const wantMuse = wantedSet(muse);
   const wantType = wantedSet(type);
   const wantStatus = wantedSet(status);
+  const wantYear = wantedSet(year);
+  const wantCountry = wantedSet(country);
   const geoQuery = geo != null && String(geo).trim() !== '' ? String(geo) : null;
   const matchGeo = geoQuery ? geoMatcher(geoQuery) : null;
   const has = (set, value) => value != null && set.has(String(value).toLowerCase());
@@ -299,6 +330,8 @@ export function filterCampaigns(campaigns, { muse, type, geo, status } = {}) {
     if (wantMuse && !has(wantMuse, c.muse)) return false;
     if (wantType && !has(wantType, c.type)) return false;
     if (wantStatus && !has(wantStatus, c.status)) return false;
+    if (wantYear && !has(wantYear, c.year)) return false;
+    if (wantCountry && !campaignCountries(c).some((k) => has(wantCountry, k))) return false;
     if (matchGeo && !geoFields(c).some(matchGeo)) return false;
     return true;
   });

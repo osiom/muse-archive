@@ -21,13 +21,14 @@ images:                    # full gallery (page) + extra globe leaves — order 
 artist: Pulkit Gandhi (paintings, installation) · Laura Marini (painting, sculpture) · Ọládayọ Thomas (painting, ritual) · Raffaello Basiglio & Greta Poggi (music, dance)
 partner: Cantine Volpi · Terra Nuda
 ngo: Terra Nuda
+ngoUrl: https://www.instagram.com/terranuda3000/   # Instagram
 fundSplit: Per artist, agreed with cocoex
 fundsRaised: ~€400 (to date)
 transferred: { amount: , to: , date: }
 event:
   name: Vinili e Vinelli
   date: 10–11 July 2026
-  location: La Zerba, Volpedo + Terra Nuda, Montacuto
+  location: Cascina La Zerba, Volpedo + Terra Nuda, Montacuto
 ---
 
 ## The work
@@ -46,9 +47,9 @@ Four artists, two based in Berlin and two from the territory, met in the hills o
 
 ## The event
 
-Vinili e Vinelli · La Zerba, Volpedo + Terra Nuda, Montacuto · 10–11 July 2026
+Vinili e Vinelli · Cascina La Zerba, Volpedo + Terra Nuda, Montacuto · 10–11 July 2026
 
-Day one opened among the vines at Cascina La Zerba, the Cantine Volpi estate in Volpedo. Day two moved up into the hills to Terra Nuda, the rural residency in Montacuto that hosted the international artists. Two sites, two registers: the winery and the residency, the valley and the hill.
+Day one opened among the vines at Cascina La Zerba, the Cantine Volpi estate in Volpedo. Day two moved up into the hills to Terra Nuda, the rural residency in Montacuto that hosted the international artists. There, visitors also took part in a small Future Lab. In *Wind Strings* they hung on a tree what feels broken now, the future they wish for and one small step towards it. In *Coloured Threads* they walked through the village, and the photos they took were printed on the spot and coloured in as futures for the place. Two sites, two registers: the winery and the residency, the valley and the hill.
 
 ## The Comet
 

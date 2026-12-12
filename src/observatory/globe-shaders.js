@@ -44,7 +44,7 @@ void main() {
     // motion blur that scales with angular velocity. Centre vertex (0) stays put.
     if (gl_VertexID > 0) {
         vec3 rotationAxis = uRotationAxisVelocity.xyz;
-        float rotationVelocity = min(.15, uRotationAxisVelocity.w * 15.);
+        float rotationVelocity = min(.05, uRotationAxisVelocity.w * 5.);   // M2 (Memo 2026-12-12): a third of the old stretch (.15 / ×15) so discs don't wobble
         vec3 stretchDir = normalize(cross(centerPos, rotationAxis));
         vec3 relativeVertexPos = normalize(worldPosition.xyz - centerPos);
         float strength = dot(stretchDir, relativeVertexPos);

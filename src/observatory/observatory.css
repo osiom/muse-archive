@@ -51,6 +51,7 @@ body.observatory {
    is here so the flip's dim (body.flip-open) fades both ways. */
 #observatory-cloud,
 #observatory-halo,
+#observatory-dust,
 #observatory-starfield,
 #observatory-globe {
   position: fixed;
@@ -95,6 +96,9 @@ body.observatory {
           mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='400'%3E%3Cfilter%20id='h'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.011'%20numOctaves='2'%20seed='9'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='matrix'%20values='0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%201.5%20-0.35'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23h)'/%3E%3C/svg%3E") center / 165% 165% no-repeat;
   pointer-events: none;
 }
+/* Dust halo (UX-15, Memo 2026-12-12): replaces the CSS halo while body.halo-dust is set. */
+#observatory-dust { z-index: 1; pointer-events: none; }
+body.halo-dust #observatory-halo { display: none !important; }
 #observatory-starfield {
   z-index: 2;
   mix-blend-mode: screen;   /* composite stars over the cloud + halo below */
@@ -107,8 +111,23 @@ body.observatory {
    overflow — toggling overflow on the propagating <body> didn't re-enable scroll on Safari. */
 body.globe-active #observatory-cloud,
 body.globe-active #observatory-halo,
+body.globe-active #observatory-dust,
 body.globe-active #observatory-starfield,
 body.globe-active #observatory-globe { display: block; }
+
+/* Boot guard: the globe will run (html.globe-boot, set in <head>) but hasn't started yet. Hide the
+   List the same way as below so it doesn't flash between first paint and globe-active. */
+html.globe-boot body:not(.globe-active):not(.list-only) .observatory-list {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* When the globe is active the list is hidden VISUALLY but kept in the
    accessibility tree (keyboard + screen-reader path; the canvas is aria-hidden).
@@ -143,7 +162,8 @@ body.globe-active.list-view .observatory-list {
 body.globe-active.list-view #observatory-globe,
 body.globe-active.list-view #observatory-starfield,
 body.globe-active.list-view #observatory-cloud,
-body.globe-active.list-view #observatory-halo { display: none; }
+body.globe-active.list-view #observatory-halo,
+body.globe-active.list-view #observatory-dust { display: none; }
 
 /* ── accessible list fallback ───────────────────────────────────────────────── */
 .observatory-list {
@@ -151,23 +171,26 @@ body.globe-active.list-view #observatory-halo { display: none; }
   margin: 0 auto;
   padding: clamp(72px, 12vh, 140px) clamp(20px, 6vw, 48px) clamp(64px, 12vh, 140px);
 }
+/* Header B (Memo, 2026-12-10): a small left-aligned editorial title + a count line + the beam as
+   a full-width rule, like a publication index (was a 72px centred uppercase title). */
 .observatory-list-title {
-  margin: 0 0 8px;
-  font-weight: 700;
-  font-size: clamp(36px, 7vw, 72px);
-  line-height: 0.95;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;         /* big uppercase serif title (toggle idiom) */
-  text-align: center;
-  text-wrap: balance;                /* never strand a single word on its own line */
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(26px, 3.4vw, 32px);
+  line-height: 1.1;
+  text-align: left;
 }
-/* the ONE spectrum beam on this page: a thin animated muse-rainbow rule under the title.
+/* Header A (Memo, 2026-12-11): the Muse logo stands in for the word "Muse", inline before
+   "Archive"; the img alt keeps the heading's accessible name "Muse Archive". */
+.observatory-list-title:has(.observatory-list-logo) { display: flex; align-items: center; gap: 0.4em; }
+.observatory-list-logo { height: clamp(44px, 5.2vw, 58px); width: auto; flex: 0 0 auto; }
+/* the ONE spectrum beam on this page: a thin animated muse-rainbow rule under the header.
    The gradient ends on its start colour so the slide loops seamlessly; frozen for reduced-motion. */
 .archive-beam {
   display: block;
-  width: clamp(120px, 28vw, 260px);
-  height: 3px;
-  margin: clamp(20px, 3vw, 28px) auto 0;
+  width: 100%;
+  height: 2px;
+  margin: 0 0 clamp(24px, 4vw, 40px);
   border-radius: 2px;
   background: linear-gradient(90deg,
     #D54D2E, #D48348, #F8D86A, #8CB07F, #5783A6, #5E47A1, #7F49A2, #D54D2E);
@@ -176,28 +199,48 @@ body.globe-active.list-view #observatory-halo { display: none; }
 }
 @keyframes beam-flow { to { background-position: -200% 0; } }
 .observatory-list-intro {
-  margin: clamp(20px, 3vw, 28px) 0 clamp(32px, 6vw, 56px);
+  margin: 6px 0 14px;
   color: rgba(255, 255, 255, 0.6);
-  font-size: clamp(16px, 1.8vw, 20px);
-  text-align: center;
+  font-size: 15px;
+  text-align: left;
   text-wrap: pretty;                 /* avoid a one-word last line (widow) */
 }
+.observatory-list-about {
+  margin: -4px 0 16px;
+  max-width: 56ch;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: left;
+  text-wrap: pretty;
+}
+.observatory-list-about:empty { display: none; }
 .observatory-list-items { list-style: none; margin: 0; padding: 0; }
 
 .observatory-list-link {
   --accent: var(--color-white, #fff);
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 2.5vw, 20px);
-  padding: clamp(16px, 2.5vw, 22px) 4px;
+  --row-bleed: clamp(12px, 3vw, 28px);   /* how far the back face bleeds into the side gutters */
+  display: block;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   color: inherit;
   text-decoration: none;
-  transition: transform 0.2s var(--ease-out), background 0.2s ease;
 }
-@media (hover: hover) and (pointer: fine) {
-  a.observatory-list-link:hover { transform: translateX(14px); }   /* GPU transform, not padding-left (no reflow) */
+/* Heat row (Memo, 2026-12-11): .row-card stacks two faces in one grid cell. The front is the
+   row; the back is the same content in the inverse colourway. The cursor is a heat source
+   (initRowHeat): a muse-hued warmth builds around it, then the inverse face spreads outward from
+   it with a soft edge. Both faces bleed into the gutters by --row-bleed and pad it back, so the
+   front's text sits exactly where the old row did. */
+.row-card { display: grid; }
+.row-face {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.5vw, 20px);
+  margin: 0 calc(-1 * var(--row-bleed));
+  padding: clamp(16px, 2.5vw, 22px) calc(4px + var(--row-bleed));
+  border-radius: 14px;
 }
+.row-back { opacity: 0; transition: opacity 0.45s var(--ease-out); }
 
 .observatory-list-chip {
   flex: 0 0 auto;
@@ -302,14 +345,16 @@ body.list-view .observatory-list-name,
 body.list-only .observatory-list-name { color: #1a1a1a; }
 body.list-view .observatory-list-intro,
 body.list-only .observatory-list-intro { color: rgba(0, 0, 0, 0.55); }
+body.list-view .observatory-list-about,
+body.list-only .observatory-list-about { color: rgba(0, 0, 0, 0.6); }
 body.list-view .observatory-list-meta,
-body.list-only .observatory-list-meta { color: rgba(0, 0, 0, 0.5); }
+body.list-only .observatory-list-meta { color: rgba(0, 0, 0, 0.7); }   /* 0.7: AA 4.5:1 at rest and over the heat photo (2026-12-11) */
 body.list-view .observatory-list-soon,
-body.list-only .observatory-list-soon { color: rgba(0, 0, 0, 0.4); }
+body.list-only .observatory-list-soon { color: rgba(0, 0, 0, 0.7); }   /* 0.7: AA (was 0.4, 2.9:1; audit 2026-12-12) */
 /* a11y: the small eyebrow + arrow go INK on white — a pale muse hue (thunor/rabu) fails AA as
    11px text on #FAFAFA. The muse colour still rides each row via the glyph marker (below). */
 body.list-view .observatory-list-eyebrow,
-body.list-only .observatory-list-eyebrow { color: rgba(0, 0, 0, 0.55); }
+body.list-only .observatory-list-eyebrow { color: rgba(0, 0, 0, 0.7); }
 body.list-view .observatory-list-go,
 body.list-only .observatory-list-go { color: rgba(0, 0, 0, 0.4); }
 /* "View more" inverse — ink-on-white to read on the light list page */
@@ -333,43 +378,74 @@ body.list-view .observatory-list-glyph,
 body.list-only .observatory-list-glyph {
   background: color-mix(in srgb, var(--accent) 85%, #1a1a1a);
 }
-/* glass hover (light archive): a soft muse-tint highlight that BLEEDS past the text into the row
-   gutters (so it never crops tight on the titles), carrying a subtle feTurbulence grain. Two
-   pseudos sit behind the row content (::before = tint, ::after = grain); the row itself stays
-   transparent + relatively-positioned. Fades in on hover; a gentle nudge stays. */
-body.list-view .observatory-list-link,
-body.list-only .observatory-list-link { position: relative; }
-body.list-view .observatory-list-link::before,
-body.list-only .observatory-list-link::before,
-body.list-view .observatory-list-link::after,
-body.list-only .observatory-list-link::after {
+/* Back face = the INVERSE colourway of the light list: near-black card, off-white
+   ink, the muse glyph + arrow in the muse's own hue (lifted toward white so the deep muses still
+   read on black). */
+body.list-view .row-back,
+body.list-only .row-back {
+  background: #141414;
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+}
+body.list-view .row-back .observatory-list-name,
+body.list-only .row-back .observatory-list-name { color: var(--color-offwhite, #FAFAFA); }
+body.list-view .row-back .observatory-list-eyebrow,
+body.list-only .row-back .observatory-list-eyebrow { color: rgba(255, 255, 255, 0.62); }
+body.list-view .row-back .observatory-list-meta,
+body.list-only .row-back .observatory-list-meta,
+body.list-view .row-back .observatory-list-soon,
+body.list-only .row-back .observatory-list-soon { color: rgba(255, 255, 255, 0.55); }
+body.list-view .row-back .observatory-list-glyph,
+body.list-only .row-back .observatory-list-glyph,
+body.list-view .row-back .observatory-list-chip,
+body.list-only .row-back .observatory-list-chip { background: color-mix(in srgb, var(--accent) 80%, #fff); }
+body.list-view .row-back .observatory-list-go,
+body.list-only .row-back .observatory-list-go {
+  color: color-mix(in srgb, var(--accent) 80%, #fff);
+  opacity: 1;
+}
+/* Without the heat effect (touch, reduced motion, no JS) the inverse face simply fades in on
+   keyboard focus or hover. */
+body:not([data-row-hover="heat"]) a.observatory-list-link:focus-visible .row-back { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  body:not([data-row-hover="heat"]) a.observatory-list-link:hover .row-back { opacity: 1; }
+}
+/* Heat on (2026-12-11, Memo: "image only, no black"): hovering no longer brings in the inverse
+   face. The front's warm muse glow (--glow) sits over a pre-blurred copy of the campaign's hero
+   (thumbs.mjs → thumb/hero-blur.webp, set as --hero-blur by initRowHeat on a row's first hover),
+   cropped to the row. The image shows through a soft circle around the cursor that widens with the
+   heat (--glow, then --reveal), so moving the mouse paints it in. Both layers sit behind the text
+   (isolation + z-index -1); no CSS blur or blend runs per frame. */
+body[data-row-hover="heat"] .row-front { position: relative; isolation: isolate; }
+body[data-row-hover="heat"] .row-front::before,
+body[data-row-hover="heat"] .row-front::after {
   content: "";
   position: absolute;
-  inset: 1px calc(-1 * clamp(16px, 4vw, 40px));   /* bleed left/right into the gutter */
+  inset: 0;
   z-index: -1;
-  border-radius: 14px;
-  opacity: 0;
+  border-radius: inherit;
   pointer-events: none;
-  transition: opacity 0.25s var(--ease-out);
 }
-body.list-view .observatory-list-link::before,
-body.list-only .observatory-list-link::before {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+body[data-row-hover="heat"] .row-front::before {
+  background: var(--hero-blur, none) center / cover no-repeat;
+  -webkit-mask-image: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    rgba(0, 0, 0, calc(var(--glow, 0) * 0.25)) calc(var(--reveal, 0px) * 0.6),
+    transparent calc(90px + var(--glow, 0) * 260px + var(--reveal, 0px)));
+          mask-image: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    rgba(0, 0, 0, calc(var(--glow, 0) * 0.25)) calc(var(--reveal, 0px) * 0.6),
+    transparent calc(90px + var(--glow, 0) * 260px + var(--reveal, 0px)));
 }
-body.list-view .observatory-list-link::after,
-body.list-only .observatory-list-link::after {
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 150px 150px;
+body[data-row-hover="heat"] .row-front::after {
+  background: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    color-mix(in srgb, var(--accent) calc(var(--glow, 0) * 30%), transparent) 0,
+    color-mix(in srgb, var(--accent) calc(var(--glow, 0) * 10%), transparent) calc(50px + var(--glow, 0) * 180px),
+    transparent calc(110px + var(--glow, 0) * 360px));
 }
-@media (hover: hover) and (pointer: fine) {
-  body.list-view a.observatory-list-link:hover,
-  body.list-only a.observatory-list-link:hover { transform: translateX(8px); }
-  body.list-view a.observatory-list-link:hover::before,
-  body.list-only a.observatory-list-link:hover::before { opacity: 1; }
-  body.list-view a.observatory-list-link:hover::after,
-  body.list-only a.observatory-list-link:hover::after { opacity: 0.14; }
-}
+/* Subtle on purpose (Memo, 2026-12-11): the text stays dark at every heat and must keep its
+   contrast for everyone, so the photo stays faint (max 25%) and the glow light. Tried and dropped:
+   white text over a deep tint, an inverse (difference) blend, an off-white halo. */
+/* Keyboard focus still shows the inverse face at once (a clear focus state). It is lifted above the
+   front, which the heat makes position: relative (else the dark front text covers the light back). */
+body[data-row-hover="heat"] a.observatory-list-link:focus-visible .row-back { opacity: 1; transition: none; position: relative; z-index: 1; }
 
 /* ── dormant-cause invitation (G-H) — the accessible peer of the globe's CTA discs ──────────────
    A distinct, labelled sub-section under the archive list (NOT archive rows — honours A-4). Its ROWS
@@ -377,29 +453,32 @@ body.list-only .observatory-list-link::after {
    + go arrow + the glass hover/inverse styling) so it reads as a sibling of the real list, not a
    parallel style. Only this section header + intro are bespoke. Lives inside <main>, so it shows
    only when the list is the page (list-view toggle / no-WebGL / reduced-motion) — always off-white. */
+/* Sub-header (Memo 2026-12-12): built like the Archive header, one step down — title, a short
+   line under it, then a full-width rule — so the rule closes the header instead of floating
+   alone above it (the page's one spectrum beam stays the Archive's; this rule is ink). */
 .observatory-invite {
-  margin-top: clamp(48px, 9vw, 96px);
-  padding-top: clamp(32px, 5vw, 56px);
-  border-top: 1px solid rgba(0, 0, 0, 0.14);
+  margin-top: clamp(56px, 10vw, 104px);
 }
+/* matches the list's header B (Memo, 2026-12-10): same small sentence-case Canela title + 15px line */
 .observatory-invite-title {
-  margin: 0 0 10px;
+  margin: 0;
   font-family: var(--font-canela);
-  font-weight: 700;
-  font-size: clamp(24px, 4vw, 40px);
-  line-height: 1.02;
-  text-transform: uppercase;
-  letter-spacing: -0.005em;
+  font-weight: 400;
+  font-size: clamp(20px, 2.4vw, 24px);   /* one step under the Archive title (26–32px) */
+  line-height: 1.1;
   text-wrap: balance;
   color: #1a1a1a;
 }
-.observatory-invite-intro {
-  margin: 0 0 clamp(20px, 3vw, 32px);
-  max-width: 52ch;
+.observatory-invite-sub {
+  margin: 6px 0 14px;
+  font-size: 15px;
   color: rgba(0, 0, 0, 0.6);
-  font-size: clamp(15px, 1.7vw, 18px);
-  line-height: 1.45;
-  text-wrap: pretty;
+}
+.observatory-invite-rule {
+  display: block;
+  height: 1px;
+  margin: 0 0 clamp(8px, 1.5vw, 16px);
+  background: rgba(0, 0, 0, 0.18);
 }
 
 /* ── @property + spin keyframe (the conic muse base under .pill-glass uses --beam-angle) ─── */
@@ -448,53 +527,56 @@ body.list-only .observatory-list-link::after {
   background-size: 150px 150px;
 }
 
-/* ── control pills: BLACK GLASS (2026-12-05, Memo chose option B) ────────────────────────────
-   The back face of the cocoex.xyz Muse discs (cocoex-website src/styles/muse.css
-   .muse-orbit-face--back .muse-orbit-disc): a black radial with a soft top sheen, a pressed-in
-   inner shadow, a hairline inner ring and the same film grain (screen-blended so it shows on
-   black). Replaced the drifting muse-gradient glass, which read muddy under its dark frost. */
-.filter-pill .pill-glass,
-.view-pill .pill-glass {
-  animation: none;
+/* ── control pills: the DARK twin of the cocoex.xyz Stardust | Horizon toggle (Memo 2026-12-12) ──
+   Same build as comet.css .comet-pill: a 1px rim, the muse-spectrum line racing round it
+   (beam-glow), the spectrum drifting behind a frost, Canela capitals, a thumb that slides. Only
+   the frost is dark (near-black, so the colour is a faint tint, not the muddy rainbow of the
+   2026-12-05 try) and the thumb is off-white. Used by the Filter pill and the Globe | List toggle. */
+.comet-pill-dark {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(245, 242, 237, 0.5);
+  border-radius: 50px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.comet-pill-dark::before {            /* the racing spectrum line on the rim */
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--beam-angle),
+    rgba(213, 77, 46, 0) 0deg, #D54D2E 40deg, #D48348 60deg, #F8D86A 80deg,
+    #8CB07F 100deg, #5783A6 120deg, #5E47A1 140deg, rgba(127, 73, 162, 0) 170deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  animation: beam-spin 5s linear infinite;
+  z-index: 3;
+}
+.comet-pill-dark .pill-glass::before {
   background:
-    radial-gradient(ellipse 90% 70% at 50% 15%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 60%),
-    radial-gradient(circle at 50% 40%, #1d1d1d 0%, #000 100%);
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.35),
-    inset 0 4px 10px rgba(0, 0, 0, 0.75),
-    inset 0 -3px 8px rgba(255, 255, 255, 0.06);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10), transparent 45%),
+    linear-gradient(180deg, rgba(10, 10, 10, 0.9) 0%, rgba(10, 10, 10, 0.83) 45%, rgba(10, 10, 10, 0.9) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -3px 6px rgba(0, 0, 0, 0.35);
 }
-.filter-pill .pill-glass::before,
-.view-pill .pill-glass::before {
-  background: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  transition: box-shadow 0.2s var(--ease-out);
-}
-.filter-pill .pill-glass::after,
-.view-pill .pill-glass::after {
-  mix-blend-mode: screen;
-  opacity: 0.13;
-}
-/* hover / open: the hairline ring brightens (no colour shift, the glass stays black) */
+.comet-pill-dark .pill-glass::after { mix-blend-mode: screen; opacity: 0.12; }
 @media (hover: hover) and (pointer: fine) {
-  .filter-pill:hover .pill-glass::before,
-  .view-pill:hover .pill-glass::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); }
+  .comet-pill-dark:hover { border-color: rgba(245, 242, 237, 0.8); }
 }
-.filter-pill[aria-expanded="true"] .pill-glass::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
-/* list view = the light paper page: the deep drop shadow reads as a smudge there, so soften it */
-body.list-view .filter-pill .pill-glass,
-body.list-view .view-pill .pill-glass {
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.16),
-    inset 0 4px 10px rgba(0, 0, 0, 0.75),
-    inset 0 -3px 8px rgba(255, 255, 255, 0.06);
+/* list view = the light paper page: a soft lift instead of the deep drop shadow */
+body.list-view .comet-pill-dark { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); border-color: #0b0b0b; }
+@media (prefers-reduced-motion: reduce) {
+  .comet-pill-dark::before { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pill-glass { animation: none; }
 }
 
-/* ── control rail — Filter + List pills in a horizontal row, bottom-centre on EVERY screen
+/* ── control rail — the Filter pill + the Globe | List toggle in a row, bottom-centre on EVERY screen
       (2026-12-05; was a vertical left-edge rail on desktop). The facet panel opens upward,
       centred. Shown only with the globe; subtle until used. */
 .filter-wrap {
@@ -528,96 +610,93 @@ body.globe-active .filter-wrap { display: flex; }
 .filter-control { position: static; }
 
 .filter-pill {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 112px;
-  height: 40px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 50px;
+  min-width: 132px;
+  height: 38px;                 /* long and low like the cocoex.xyz toggle (~5:1), Memo 2026-12-12 */
+  padding: 0 32px;
   background: transparent;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   flex: none;
 }
-.filter-pill-label {
+.filter-pill-label,
+.view-opt {
   position: relative;
   z-index: 2;
-  font-family: 'Space Mono', ui-monospace, monospace;
-  font-size: 11px;
+  font-family: var(--font-canela);
+  font-size: 14px;
   font-weight: 400;
-  letter-spacing: 0.12em;
+  line-height: 1;
   text-transform: uppercase;
   color: #f5f2ed;
 }
+.filter-pill-count { opacity: 0.6; }
+.filter-pill[aria-expanded="true"] { border-color: #f5f2ed; }
+/* a filter is on: the pill fills like the toggle's thumb, so it reads "on" with the rail closed */
+.filter-pill.has-filter .pill-glass::before { background: #f5f2ed; box-shadow: none; }
+.filter-pill.has-filter .filter-pill-label { color: #0b0b0b; }
 .filter-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
-/* View toggle pill (G-C) — same glass/beam-glow look as the filter pill. */
-.view-pill {
-  position: relative;
+/* Globe | List toggle: two options on one pill, the off-white thumb under the current view.
+   syncViewToggle() in observatory.js sets the thumb's width + offset. */
+.view-toggle {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 112px;
-  height: 40px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 50px;
-  background: transparent;
-  cursor: pointer;
+  padding: 3px;
+  flex: none;
   user-select: none;
   -webkit-user-select: none;
-  flex: none;
 }
-.view-pill-label {
-  position: relative;
-  z-index: 2;
-  font-family: 'Space Mono', ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #f5f2ed;
+.view-opt {
+  height: 30px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 50px;
+  background: none;
+  cursor: pointer;
+  transition: color 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.view-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.view-opt[aria-pressed="true"] { color: #0b0b0b; cursor: default; }
+.view-opt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body.list-view .view-opt:focus-visible,
+body.list-view .filter-pill:focus-visible { outline-color: #0b0b0b; }
+.view-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 0;
+  height: calc(100% - 6px);
+  border-radius: 50px;
+  background: #f5f2ed;
+  z-index: 1;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-thumb, .view-opt { transition: none; }
+}
 
 /* press feedback — a subtle push-in so the pills feel like they're listening (Emil). `scale`
    (the independent transform prop, not `transform`) so the mobile bottom-rail centring survives. */
-.filter-pill, .view-pill { transition: scale 150ms var(--ease-out); }
-.filter-pill:active, .view-pill:active { scale: 0.96; }
+.filter-pill, .view-toggle { transition: scale 150ms var(--ease-out); }
+.filter-pill:active, .view-opt:not([aria-pressed="true"]):active { scale: 0.96; }
 
-/* The panel opens to the RIGHT of the filter pill (anchored to its top edge) so it sticks beside
-   the pill rather than pushing the zoom down. It is a SCALED-DOWN echo of the list page (the
-   canonical brand surface): off-white paper floating on the dark globe, brand serif, muse-coloured
-   eyebrows + muse glyphs, hairline dividers — space is the separator, no boxes/chips. */
+/* ── filter rail (option B, Memo 2026-12-12) ──────────────────────────────────────────────
+   No card: two rows of dark comet-style chips just above the pills, each row swiping sideways
+   when it doesn't fit, and a result line under them. The globe stays in view behind. */
 .filter-panel {
   position: absolute;
-  bottom: calc(100% + 14px);   /* opens upward, above the rail */
+  bottom: calc(100% + 12px);   /* opens upward, above the pills */
   left: 50%;
-  translate: -50% 0;           /* centre via the independent prop so the `scale` entrance is free */
-  width: min(320px, calc(100vw - 32px));
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: 22px 22px 18px;
-  border: none;
-  border-radius: 16px;       /* softer, rounded card */
-  background: var(--color-offwhite, #FAFAFA);    /* mirrors the list-view ground */
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);   /* soft lift so it floats, no hard box edge */
-  color: #1a1a1a;                                /* mirrors the list title/name ink */
+  translate: -50% 0;
+  width: min(720px, calc(100vw - 8px));
   display: flex;
   flex-direction: column;
-  /* Entrance: grow from the pill it's anchored to (Emil — popovers scale from their trigger, not
-     centre), ~180ms strong ease-out, opacity + scale only. `scale` is the independent transform
-     prop so the mobile `translate` centring composes cleanly. CLASS-driven (.is-open) rather than
-     @starting-style so the grow animates on EVERY iOS version, not just Safari 18+. `visibility`
-     is delayed on close so the panel stays rendered through the fade-out, then hides — keeping it
-     out of the a11y tree + untabbable when closed (the old `hidden` did this). */
+  gap: 8px;
   transform-origin: bottom center;
   opacity: 0;
-  scale: 0.96;
+  scale: 0.98;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 180ms var(--ease-out), scale 180ms var(--ease-out), visibility 0s linear 180ms;
@@ -629,135 +708,110 @@ body.globe-active .filter-wrap { display: flex; }
   pointer-events: auto;
   transition: opacity 180ms var(--ease-out), scale 180ms var(--ease-out), visibility 0s;
 }
-/* subtle feTurbulence grain → a matte "glass"/paper tooth over the card (same noise the pills +
-   flip use). multiply on the off-white darkens just enough to texture it; pointer-transparent. */
-.filter-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.16;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-}
 .filter-panel[hidden] { display: none; }   /* no-JS fallback; JS removes the attribute and drives .is-open */
-/* hairline dividers between facet groups — the list-row device, not boxes */
-.filter-group { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.12); }
-.filter-group:last-of-type { padding-bottom: 12px; margin-bottom: 12px; }
-/* mirrors .observatory-list-eyebrow, scaled down */
-.filter-group-label {
-  display: block;
-  margin-bottom: 11px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(0, 0, 0, 0.5);
+.filter-rail { display: flex; flex-direction: column; gap: 8px; }
+.filter-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 4px 14px;               /* room for the focus ring */
+  -webkit-mask: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+          mask: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
-.filter-chips { display: flex; flex-wrap: wrap; gap: 9px 18px; }   /* generous space, no chip boxes */
-/* a chip = an optional muse glyph + a serif word floating on the paper (like a list name, small);
-   selecting it inks the word + draws a short muse-coloured underline — no pill/box, per the brand. */
+.filter-row::-webkit-scrollbar { display: none; }
+/* centred when it fits, scrollable from the first chip when it doesn't */
+.filter-row > .filter-group:first-child { margin-left: auto; }
+.filter-row > .filter-group:last-child { margin-right: auto; }
+.filter-group { display: flex; gap: 6px; flex: none; }
+.filter-group + .filter-group { padding-left: 8px; border-left: 1px solid rgba(245, 242, 237, 0.2); }
 .filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  font-family: inherit;          /* the brand serif — buttons don't inherit body font-family */
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: rgba(0, 0, 0, 0.45);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
+  gap: 7px;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(245, 242, 237, 0.35);
+  border-radius: 50px;
+  background: rgba(12, 12, 12, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.3);
+  font-family: var(--font-canela);
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #f5f2ed;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, scale 0.15s var(--ease-out);
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, scale 0.15s var(--ease-out);
+}
+.filter-chip-n {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 10px;
+  opacity: 0.55;
 }
 @media (hover: hover) and (pointer: fine) {
-  .filter-chip:hover { color: rgba(0, 0, 0, 0.8); }
+  .filter-chip:hover { border-color: rgba(245, 242, 237, 0.75); }
 }
-.filter-chip:active { scale: 0.97; }   /* press feedback (Emil) */
-.filter-chip[aria-pressed="true"] {
-  color: #1a1a1a;
-  border-bottom-color: var(--chip, #1a1a1a);   /* muse hue for muse chips; ink for type/status */
-}
-/* muse marker — the masked muse silhouette tinted to its hue (the list-page glyph, scaled down) */
+.filter-chip:active { scale: 0.97; }
+.filter-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.filter-chip[aria-pressed="true"] { background: #f5f2ed; border-color: #f5f2ed; color: #0b0b0b; }
+.filter-chip.is-empty { opacity: 0.38; }
+/* muse marker: the masked muse silhouette tinted to its hue */
 .filter-chip-glyph {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex: none;
   background: var(--chip, #888);
   -webkit-mask: var(--glyph) center / contain no-repeat;
           mask: var(--glyph) center / contain no-repeat;
 }
-/* Stagger: when the panel opens the chips cascade in (Emil — group entrances stagger 30–80ms).
-   Re-runs each open because the panel toggles display:none→flex. Uses `transform`; the press
-   `scale` is the independent prop so the two never clobber. nth-child restarts per group. */
 @keyframes chip-in {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.filter-panel.is-open .filter-chip {
-  animation: chip-in 200ms var(--ease-out) both;
-}
-.filter-chips .filter-chip:nth-child(2) { animation-delay: 30ms; }
-.filter-chips .filter-chip:nth-child(3) { animation-delay: 60ms; }
-.filter-chips .filter-chip:nth-child(4) { animation-delay: 90ms; }
-.filter-chips .filter-chip:nth-child(5) { animation-delay: 120ms; }
-.filter-chips .filter-chip:nth-child(6) { animation-delay: 150ms; }
-.filter-chips .filter-chip:nth-child(n+7) { animation-delay: 180ms; }   /* cap: tightens the tail + guards >7 chips from popping with no delay */
-.filter-geo {
-  width: 100%;
-  padding: 5px 2px;
-  font-family: inherit;          /* brand serif — inputs don't inherit body font-family */
-  font-size: 13px;
-  color: #1a1a1a;
-  background: none;
-  border: none;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.25);   /* a baseline, not a box */
-  border-radius: 0;
-}
-.filter-geo::placeholder { color: rgba(0, 0, 0, 0.4); }
-.filter-geo:focus-visible { outline: none; border-bottom-color: #1a1a1a; }
-.filter-footer {
+.filter-panel.is-open .filter-chip { animation: chip-in 200ms var(--ease-out) both; }
+.filter-row + .filter-row .filter-chip { animation-delay: 60ms; }
+.filter-result {
   display: flex;
+  justify-content: center;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 14px;
+  gap: 10px;
+  min-height: 24px;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(245, 242, 237, 0.8);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
-.filter-count { font-size: 12px; color: rgba(0, 0, 0, 0.5); }
 .filter-clear {
-  font-family: inherit;          /* brand serif — buttons don't inherit body font-family */
-  font-size: 12px;
-  color: #1a1a1a;
+  min-height: 24px;
+  padding: 0 4px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: #f5f2ed;
   background: none;
   border: none;
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
-  opacity: 0.7;
-}
-@media (hover: hover) and (pointer: fine) {
-  .filter-clear:hover { opacity: 1; }
 }
 .filter-clear[hidden] { display: none; }
-
-/* Top "Clear" — a compact reset above the Muse group; right-aligned so it doesn't crowd the
-   first facet label. Reuses .filter-clear styling; hidden until a filter is active. */
-.filter-topclear {
-  display: flex;
-  justify-content: flex-end;
-  min-height: 14px;             /* reserve the row so groups don't jump when it toggles */
-  margin-bottom: 4px;
-}
-.filter-topclear:has(.filter-clear[hidden]) { min-height: 0; margin-bottom: 0; }
+.filter-clear:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* on the List's paper page the chips stay dark; the result line and dividers go ink */
+body.list-view .filter-group + .filter-group { border-left-color: rgba(0, 0, 0, 0.18); }
+body.list-view .filter-result { color: rgba(0, 0, 0, 0.7); text-shadow: none; }
+body.list-view .filter-clear { color: #0b0b0b; }
+body.list-view .filter-clear:focus-visible { outline-color: #0b0b0b; }
 
 /* Mobile: the rail sits BOTTOM-CENTRED (not the left edge), pill + zoom side by side, and
    the facet panel opens UPWARD + centred (the desktop right-opening panel would overflow a
    narrow viewport). Desktop keeps the left rail untouched. */
 @media (prefers-reduced-motion: reduce) {
   .filter-wrap, .filter-chip { transition: none; }
+  .filter-panel.is-open .filter-chip { animation: none; }
 }
 
 /* ── tile flip-card (tap a tile → flips to its black detail face) ─────────────────── */
@@ -1056,7 +1110,8 @@ body.globe-active .filter-wrap { display: flex; }
 body.flip-open #observatory-globe { opacity: 0; }
 body.flip-open #observatory-starfield,
 body.flip-open #observatory-cloud,
-body.flip-open #observatory-halo { opacity: 0.22; }
+body.flip-open #observatory-halo,
+body.flip-open #observatory-dust { opacity: 0.22; }
 
 @media (prefers-reduced-motion: reduce) {
   .tile-flip-card,
@@ -1067,10 +1122,10 @@ body.flip-open #observatory-halo { opacity: 0.22; }
    (the blocks above already cover the rail, the pills' gradient, the chips' colour, and the
    flip). Keep it gentle — instant, not removed. */
 @media (prefers-reduced-motion: reduce) {
-  .filter-pill, .view-pill, .observatory-back, .tile-flip-action,
+  .filter-pill, .view-toggle, .observatory-back, .tile-flip-action,
   .filter-panel, .observatory-list-link { transition: none; }
   .archive-beam { animation: none; }
-  .filter-pill:active, .view-pill:active, .observatory-back:active,
+  .filter-pill:active, .view-opt:active, .observatory-back:active,
   .filter-chip:active, .tile-flip-action:active { scale: 1; }
   .filter-panel { scale: 1; }
   .filter-panel.is-open .filter-chip { animation: none; }
@@ -1126,7 +1181,62 @@ body.list-view .globe-caption { display: none; }
   .hint-touch { display: none; }
   .hint-pointer { display: inline; }
 }
-/* Mobile: centred just above the pill row (desktop keeps it left-aligned, same height). */
+/* Idle swipe hint (Memo, 2026-12-12): a white disc (36px, 0.55) moves up and to the right on a
+   straight diagonal with a short fading trail as wide as the disc, in the lower third above the pills. The globe doesn't move.
+   initSwipeHint() adds .is-playing to run it once; it never shows after the first interaction. */
+.swipe-hint {
+  position: fixed;
+  left: 50%;
+  top: 69%;                    /* mobile: the gap under the focused disc */
+  z-index: 5;
+  width: 240px;
+  height: 36px;
+  margin: -18px 0 0 -120px;
+  transform: rotate(-15deg);   /* a rising diagonal (Memo); 15° keeps it in the gap above the pills */
+  pointer-events: none;
+}
+@media (min-width: 768px) { .swipe-hint { top: 83%; } }   /* between the focused disc and the pills */
+.swipe-hint[hidden],
+body:not(.globe-active) .swipe-hint,
+body.list-view .swipe-hint,
+body.flip-open .swipe-hint { display: none; }
+.swipe-hint-mover { position: absolute; left: 0; top: 0; width: 36px; height: 36px; opacity: 0; }
+.swipe-hint-dot { position: absolute; inset: 0; border-radius: 50%; background: #fff; }
+.swipe-hint-trail {
+  position: absolute;
+  right: 18px;                 /* ends at the disc's centre */
+  top: 0;
+  width: 130px;
+  height: 36px;                /* the disc's diameter (Memo, 2026-12-12) */
+  border-radius: 99px;
+  /* eased fade: stays faint for most of its length, gathers only near the disc */
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.25) 72%, rgba(255, 255, 255, 0.5) 90%, #fff 100%);
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+.swipe-hint.is-playing .swipe-hint-mover {
+  animation: swipe-hint-move 1.8s cubic-bezier(0.4, 0, 0.2, 1) both, swipe-hint-fade 1.8s linear both;
+}
+.swipe-hint.is-playing .swipe-hint-trail { animation: swipe-hint-trail 1.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes swipe-hint-move { 0%, 15% { transform: translateX(0); } 75% { transform: translateX(204px); } 100% { transform: translateX(214px); } }
+@keyframes swipe-hint-fade { 0% { opacity: 0; } 15%, 75% { opacity: 0.55; } 100% { opacity: 0; } }
+@keyframes swipe-hint-trail { 0%, 15% { transform: scaleX(0); } 60% { transform: scaleX(1); } 100% { transform: scaleX(0.3); } }
+@media (prefers-reduced-motion: reduce) { .swipe-hint { display: none; } }
+
+/* Desktop (Memo, 2026-12-11): top centre, level with the cocoex wordmark, where the eye lands
+   first (it sat bottom-left above the pills and went unseen). Mobile keeps it centred above the
+   pill row (below). */
+@media (min-width: 768px) {
+  .globe-caption {
+    top: clamp(16px, 3vw, 28px);
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+}
+/* Mobile: centred just above the pill row. */
 @media (max-width: 767px) {
   .globe-caption {
     left: 50%;

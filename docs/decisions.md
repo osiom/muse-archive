@@ -5,6 +5,202 @@
 > first. Earlier per-round build decisions live in
 > [archive/build-history.md](archive/build-history.md).
 
+## 2026-12-12 — Full audit, picked fixes (Memo + Claude)
+
+Branch `content/bruni-gap-2026-12`, uncommitted. Memo picked these from the audit report.
+
+- **A11Y-4 · A keyboard-focused List row is readable again.** The heat hover makes `.row-front`
+  `position: relative`, so it painted over the dark back face and its dark text hid the light text
+  (about 1:1). On `:focus-visible` the back face is now lifted above the front (`z-index: 1`).
+- **A11Y-5 · Invite "Start →" and "soon" at 0.7 black** (were 0.4, 2.9:1; now AA like the other row
+  text, A11Y-3). The campaign rows' bare "→" stays 0.4 (decorative).
+- **A6 · Record page `<title>` is "Title · Muse Archive"** (was "· cocoex Archive").
+- **C-4 · Copy rules confirmed (Memo):** en dashes are fine in ranges ("6–8 September 2024",
+  "Mixtapes 001–006"); only em dashes are out (C-2). The venue is "Cascina La Zerba" in full (S002
+  keeps commas in its two-venue line so the closed facts card shows no city). Horizon 001's
+  Startnext line reads "€375 by September 2025" (the figure dates from the closing day).
+- **UX-14 · Idle swipe hint on the globe** (Memo). After 4 s untouched, a white disc swipes on a rising
+  diagonal (15°) with a disc-wide, gradually fading trail in the lower third (repeats every 8 s, at most 3 times); the
+  first press, wheel or key ends it for good; the globe doesn't move with it; the caption stays.
+  *Why (Memo):* people who land and just look don't know they can turn the globe. Memo chose: only
+  before the first touch, straight swipe + trail (then tilted to a rising diagonal), disc only, position B (above the pills).
+- **UX-15 · The globe halo is a turning dust eclipse glow** (Memo). Still on the globe's outline
+  (`--halo-r`, so it follows zoom), now a diffuse glow made mostly of fine white dust, densest at
+  the rim and fading on a gaussian both ways (a soft spill inward, a long tail outward; glow and dust
+  melt into the background with no edge, Memo), clumped around the circle; it turns about the screen centre when the
+  globe is dragged (its spin about the vertical axis, with the coast). Memo tuned it in a sketch:
+  brightness 2.0× (then 1.6×, "slightly too intense"), 30k specks, width 80, grain 1.0 at a 560px
+  ring. Then "less intense, smoother, less dusty" (Memo): brightness 1.3×, 14k finer specks (grain
+  0.8) at a lower share (`DUST 0.22`), and a wider glow falloff, so the soft glow carries the look; lengths scale with the ring.
+  Below 768px the ring is pulled in to 0.85 of the outline (`DUST_PULL_NARROW`), since on phones the
+  outline sits just off-screen and the dust was lost (Memo).
+  Drawn on a 2D canvas (`halo-dust.js`, `#observatory-dust`), only when the ring or the turn
+  changes, specks batched in 20 alpha levels (no per-frame noise, no big rotated layer: Safari).
+  The CSS ring stays: `HALO_STYLE = 'classic'` in `observatory.js` brings it back.
+  *Why (Memo):* "an eclipse effect halo, galaxy cloudy dusty"; chose diffuse glow, mostly dust,
+  turns with the globe, around the whole globe.
+- **M1 · Calmer press: the globe no longer shrinks on drag** (Memo: the motion felt "glitchy and
+  intense"). Holding the globe used to pull the camera back by 2.5 + speed × 80: measured, the
+  globe shrank 748 → 459px (61%) on every drag and sprang back about 0.4 s after release, and the
+  dust halo pumped with it. Now `PRESS_PULLBACK = 0.4` in `globe.js` with no speed term: about
+  92% (748 → 691px).
+- **M2 · Discs no longer wobble while turning** (Memo). The shader smears each disc along the turn
+  by speed; it was `min(.15, v × 15)` and fed the raw per-frame speed, so uneven mouse/touch events
+  made the shapes flicker (right after a release the centre disc was a clear oval). Now a third of
+  it, `min(.05, v × 5)` in `globe-shaders.js`, fed by `stretchVelocity` in `globe.js`, an eased copy
+  of the speed (0.15 per 60 fps frame). Idle detection still uses the raw speed. M3 (snap that
+  speeds up as it lands) and M4 (pills/logo end a drag) stay open.
+- **List: what Stardust and Horizon are, said once at the top** (Memo). The two-sentence
+  description (`CTA_BODY`) moved from the "Muses without a campaign yet" section up under the count
+  line (`.observatory-list-about`), where Stardust and Horizon are first named. The dormant-muse
+  rows drop "· No campaign yet" from each eyebrow (the section title says it) and "Start →" for the
+  same bare "→" as the campaign rows; each mailto link's `aria-label` now says "start a campaign by
+  email", since the row text no longer does.
+  Its header is now built like the Archive header one step down (Memo: the lone line looked like
+  something was missing, the title read bigger than "Archive"): title 20–24px (Archive 26–32px), the
+  line "Pick a muse to start your campaign." (`INVITE_SUB`), then a full-width ink rule; the old
+  border above the section is gone.
+- **V-19 · Control pills are the dark twin of the cocoex.xyz comet toggle** (Memo, supersedes
+  V-13's black glass). Same build as `comet.css .comet-pill` (1px rim, racing muse-spectrum line,
+  spectrum drifting behind a frost, Canela capitals, sliding thumb), with a near-black frost and
+  an off-white thumb. The List button became a real **Globe | List** toggle (Memo picked it over
+  two single pills); Filter is one pill in the same skin that fills off-white with a count while a
+  filter is on.
+  Proportion (Memo: "too chunky"): 38px tall like the cocoex.xyz toggle's long, low ~5:1 (the
+  toggle measures 190×38, cocoex.xyz 330×65); the chips stay 36px for tapping.
+- **V-20 · The filter is a chip rail, not a card** (Memo picked B of three sketches: A glass card,
+  B chip rail, C bottom sheet). The off-white card read as the one bright box on the black globe.
+  Now two rows of dark chips above the pills, sideways-swipeable, with per-option counts (fading
+  at 0), a live "n of 4 · Clear" line, and new Year + Country facets replacing the Place text box
+  (four campaigns didn't need typing). Chips are 36px tall (audit: 21–22px before).
+- **List subtitle without a count** (Memo): "4 campaigns · Stardust and Horizon" → "Stardust and
+  Horizon"; the number isn't needed. Static in `index.html`, no longer set by JS.
+- **Docs:** `ngoUrl:` / `partnerUrl:` and `thumb/hero-blur.webp` documented in data-schema.md and
+  TEMPLATE.md; stale "← Archive", "bottom-left", "Raise →", seed and `vite.config.js` comments fixed.
+
+## 2026-12-11 (later) — Heat hover v2, Muse logo header, chapter tabs (Memo + Claude)
+
+Branch `content/bruni-gap-2026-12`, uncommitted (with everything below). Supersedes parts of V-14/V-15.
+
+- **V-17 · Heat hover v2: a faint blurred hero under a light muse glow; no black face on hover.**
+  The build makes `<slug>/thumb/hero-blur.webp` (360px wide, gaussian sigma 7, 2 to 4 KB) in
+  `thumbs.mjs`; each row carries the path as `data-hero-blur`, and `initRowHeat` sets it as
+  `--hero-blur` on that row's first hover (nothing loads before, nor on touch / reduced motion).
+  `.row-front::before` is the photo (max 25%), `::after` the muse glow (30% at the cursor), both
+  behind the text (isolation, z-index -1), masked to a circle that widens with `--glow` + `--reveal`.
+  Text and muse symbol stay dark at every heat. Keyboard focus still shows the inverse back face.
+  *Tried and dropped (Memo):* grain-dissolve edge (liked, then reverted: Safari choked on the SVG
+  feTurbulence mask, and a PNG-tile version didn't feel right), 8px gaussian pixel blocks, white
+  text over a deep tint, an inverse (difference) blend (grey on grey over mid-tones), an off-white
+  text halo (too weak). *Why:* Memo, "more subtle, keep the text legible as black ... simple for
+  disabled people to read".
+- **A11Y-3 · List secondary text darker.** Eyebrow and place lines 0.55 / 0.5 → `rgba(0,0,0,0.7)`.
+  The place line already failed AA at rest (3.9:1); now ≥ 5.3:1 at rest and over the darkest 2% of
+  every hero photo with the glow at full. Titles 7.1 to 10.2:1 on hover. The invite "soon" text
+  (0.4) still fails and was left (not in scope).
+- **V-18 · List header A: the Muse logo inline before "Archive"** (supersedes V-14's text title).
+  `muse/muse-logo-web.webp` (175×160, 6 KB, trimmed from `muse_logo_black.png`), 58px desktop /
+  44px at 390px, `alt="Muse"` so the heading still reads "Muse Archive". Memo chose A of three
+  sketches (inline / centred above / on the beam).
+- **UX-10 · Next-step link is a bare "→" at the right of each step** (44px target; "Next step: X"
+  stays as its aria-label and tooltip). Facts card: drop shadow and inset sheen removed, flat (Memo).
+- **UX-13 · A different globe on every refresh** (Memo). The per-load seed already existed but only
+  shuffled 4 campaigns, so each load showed the same 32 photos in near-identical places.
+  `expandToLeaves(…, seed)` now picks which photos each campaign contributes (hero always in) and
+  shuffles the leaf order. Within one load "clear filter" still returns the same globe.
+- **UX-12 · Facts card layout + motion** (Memo: "very static", "messy"). Label above value in a
+  two-column grid with hairlines; "Name (role)" lists split into name + quieter role (two-up when
+  many; a capitalised bracket is a nickname and stays inline); one key figure set large (money
+  transferred / participants); the Horizon question as a closing italic line. Open/close glides
+  (height + padding, list fades in; WAAPI, reduced motion → instant). S001 data: partner
+  "Cantine Volpi", event at "Cascina La Zerba · Volpedo" (Memo).
+- **UX-11 · Facts card is collapsible** (`<details>`, Memo). Starts closed on every screen
+  (2026-12-12, Memo; was open on desktop; set by an inline line before first paint; no JS → open). Closed: a slim band in the muse
+  colour with one line of essentials (NGO/partner · date · city when authored "venue · city") +
+  "Details +". Open: "Close −" top right. Native keyboard + screen-reader behaviour.
+- **FIX · No List flash on the globe page.** The List (no-JS fallback) showed from first paint
+  until `campaigns.json` arrived and `globe-active` was set, so each refresh flashed it. A tiny
+  inline `<head>` script runs the same test as `maybeInitGlobe()` (no reduced motion + WebGL2)
+  and sets `html.globe-boot`, which hides the List the same accessible way while booting. List
+  returns if the data fails, after 6 s if the app never starts, and always for `list-only` / no JS.
+- **UX-9 · NGO / partner names link to their Instagram** (Memo). Optional `ngoUrl:` / `partnerUrl:`
+  frontmatter, https only, opens in a new tab with "(opens in a new tab)" for screen readers; linked
+  in the facts block and the Stardust Choose step. Blank url → plain text. Set: Repair Together,
+  Terra Nuda. Slow Food Tortona → @slowfoodterrederthona (Memo). Anffas Tortona → national @anffas_nazionale (Memo; the local @anffastortona is unnamed).
+- **UX-8 · Globe caption top centre on desktop** (≥768px; level with the cocoex wordmark). It sat
+  bottom-left above the pills and went unseen (Memo). Mobile keeps it centred above the pill row.
+- **UX-7 · Step-led chapters on every record page (replaces the process band and chapter tabs).**
+  `stepify()` in `record-template.mjs` groups the body's `<h2>` chapters under the process steps
+  (`STEP_OF`: Stardust The work → Create, The event + The Comet → Raise, Impact (+ Images) →
+  Impact; Horizon The question → Choose, The Future Lab + What the community proposed → Future
+  Lab, The artworks → Create, The report → Raise, What came after + Impact → Impact; an unknown
+  heading joins the step before). A still row of the hand-drawn step icons (number + name in the
+  eyebrow caps, current one ink + muse underline, others' icons faded) is a WAI-ARIA tab set: one
+  step at a time, its italic line first, arrows / Home / End, "Raise →" link at each step's end
+  (aria "Next step: Raise"), `#step-…` deep links. A Stardust Choose step shows the muse glyph +
+  "Muse · Cause" and "NGO <name>" from existing facts (no new copy; Memo: the NGO is picked
+  with the cause). Opens on the first step with chapters. No JS
+  → in-page links + stacked panels. The marquee band now only renders on a body with no `<h2>`
+  (its CSS stays). *Why (Memo):* "combine the step illustration with the narrative"; pills and
+  then eyebrow-caps chapter tabs came first and were replaced.
+
+## 2026-12-10/11 — Audit fixes, List header, heat hover, shared footer (Memo + Claude)
+
+Branch `content/bruni-gap-2026-12`, uncommitted (with the 2026-12-07 work below). Handover:
+`~/Documents/Claude/Projects/cocoex/claude-code-handoff-2026-12-11-archive-fixes.md`.
+
+- **UX-5 · Record back link is arrow-only.** `← Archive` became `←` with
+  `aria-label="Back to the Muse Archive"`; the `#archive` hash stays (it skips the globe caption).
+  *Why (Memo):* the back control shouldn't say "Archive". *Apply:* `record-template.mjs`.
+- **UX-6 · Globe caption once per browser session.** `initCaption()` sets `sessionStorage`
+  `muse-caption-seen`; a refresh skips it, a new browser session shows it. Blocked storage → it
+  shows. *Why (Memo):* it showed on every refresh (that was the "pop-up" that vanished on click).
+- **V-14 · List header B.** The 72px centred uppercase "MUSE ARCHIVE" became a small left-aligned
+  Canela title + a count line (`N campaigns · Stardust and Horizon`, filled in `boot()` from the
+  full archive) + the spectrum beam as a full-width 2px rule. The "Muses without a campaign yet"
+  heading matches it. *Why (Memo):* the big title didn't fit; chose B of three sketches.
+- **A11Y-1 · Keyboard focus into the hidden list switches to the List view.** On the globe the list
+  is clipped for screen readers but its links were focusable, so Tab landed on invisible rows.
+  `focusin` on `#observatory-list` calls `setListView(true)` (audit A1).
+- **V-15 · Heat hover on List rows (replaces the glass tint + nudge).** Each row is two faces in
+  one grid cell (`rowFaces()`): the front, and an aria-hidden back in the inverse colourway
+  (#141414, off-white ink, muse glyph lifted toward white). `initRowHeat()` treats the cursor as a
+  heat source: heat rises over `HEAT_RISE_S` 2.4 s, cools over `HEAT_FALL_S` 1.3 s; `--glow`
+  (smoothstep) warms the front around the cursor first, then from `HEAT_REVEAL_FROM` 0.4 the back
+  spreads out from the cursor as a soft-edged (`--feather` 110px) masked circle (smootherstep).
+  Keyboard focus shows the back at once; touch / reduced motion get a plain fade. A rolling card
+  flip and a weighted roll were tried first and dropped (Memo). *Next idea (Memo):* more noise or
+  a gaussian pixelation in the heat.
+- **V-16 · Record footer = the cocoex.xyz footer.** Ported `.site-footer` from cocoex-website
+  `src/styles/events-footer.css` (branch `fix/footer-ev-registration`, incl. the VR 42627 B line):
+  small-print mission + legal, 42px social buttons; ≥1024px a 3-column grid (mission left, socials
+  + wordmark centre, legal right). Scoped under `.record-footer`; same class names + aria labels as
+  cocoex.xyz so the two stay in step. Copy unchanged.
+- **A11Y-2 · Gallery dots are a group, not a tablist.** `role="group"`, the current dot gets
+  `aria-current="true"`. A pause button was built (audit A4) and removed at Memo's call (didn't fit
+  the aesthetic); the gallery still auto-advances with no pause control (known WCAG 2.2.2 gap).
+
+## 2026-12-07 — The List shows every campaign (Memo + Claude)
+
+Branch `content/bruni-gap-2026-12`.
+
+- **UX-4 · The List shows closed campaigns too; one list, not groups (reverses `3693894`).**
+  `renderList()` keeps only the `!c.filler` guard; the `status !== 'closed'` filter is gone. Order
+  is `listSort()`'s as before: upcoming → ongoing → closed, closed newest first. Status stays in
+  each row's eyebrow (`Stardust 002 · Well-being · closed`); `LIST_VISIBLE = 5` and "View more"
+  are unchanged; the "Muses without a campaign yet" section stays below. No new copy, globe
+  untouched. *Why:* the List is the path for people who don't want the globe, and the only path
+  for reduced-motion, no-WebGL and screen-reader visitors; with closed campaigns hidden they
+  couldn't reach any past record. It also fixes Filter → Status → Closed, which rendered an
+  empty List.
+- **C-3 · Horizon 002 "Manifesto" is parked, not deleted.** `content/campaigns/HORIZON002.md`
+  moved to `content/parked/HORIZON002.md` with a one-line note at the top of its frontmatter. The
+  build reads only `content/campaigns/*.md`, so it leaves `campaigns.json` (now 4 entries), the
+  globe and the List; it never had a record page, so the sitemap doesn't change. To republish,
+  move the file back. *Why (Memo):* the charter it stands for is on hold, the BMFTR application
+  was rejected in Nov 2026, its places don't match the current pilot list, and the record is
+  still full of `[confirm]`. Hidden until the charter is confirmed.
+
 ## 2026-12-05 — After-event records, site audit, intro caption, process band (Memo + Claude)
 
 Branch `content/s003-after-event`, published 2026-12-05 as `0695ae6` (fast-forwarded onto

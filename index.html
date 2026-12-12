@@ -6,6 +6,25 @@
   <meta name="description" content="The Muse Archive: cocoex's archive of Stardust and Horizon campaigns, charted as a globe of the seven muses.">
   <meta name="theme-color" content="#000000">
   <title>Muse Archive</title>
+  <!-- Boot guard (Memo, 2026-12-11): decide globe vs list BEFORE first paint, so the List (the
+       no-JS fallback) doesn't flash while campaigns.json loads. Same test as maybeInitGlobe().
+       Safety net: if the app never starts (script/data failure), show the List after 6 s. -->
+  <script>
+    (function () {
+      try {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return;
+        var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+        var root = document.documentElement;
+        root.classList.add('globe-boot');
+        setTimeout(function () {
+          var b = document.body.classList;
+          if (!b.contains('globe-active') && !b.contains('list-only')) root.classList.remove('globe-boot');
+        }, 6000);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="canonical" href="https://archive.cocoex.xyz/">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -35,19 +54,25 @@
     <p class="globe-caption-line">Every campaign cocoex has set in motion.</p>
     <p class="globe-caption-hint"><span class="hint-touch">Drag to turn · tap a disc to open</span><span class="hint-pointer">Drag to turn · click a disc to open</span></p>
   </div>
+  <!-- Idle swipe hint (Memo, 2026-12-12): a white disc that swipes once in a while until the visitor
+       first touches the page (initSwipeHint in observatory.js). Decorative, so aria-hidden. -->
+  <div id="observatory-swipe-hint" class="swipe-hint" aria-hidden="true" hidden><span class="swipe-hint-mover"><span class="swipe-hint-trail"></span><span class="swipe-hint-dot"></span></span></div>
 
   <!-- Cosmic backdrop (behind the globe; shown only when the globe is active).
        Cloud = intro cosmic-noise nebula; halo = the atmosphere hugging the sphere;
        both sit under the starfield (screen-blended) so the nebula + glow read. -->
   <canvas id="observatory-cloud" aria-hidden="true"></canvas>
   <div id="observatory-halo" aria-hidden="true"></div>
+  <!-- Dust halo (UX-15): the eclipse glow as turning dust, drawn by halo-dust.js. With it on, the
+       CSS halo above is hidden (body.halo-dust); HALO_STYLE in observatory.js switches back. -->
+  <canvas id="observatory-dust" aria-hidden="true"></canvas>
   <canvas id="observatory-starfield" aria-hidden="true"></canvas>
 
   <!-- The globe (decorative; the accessible source of truth is the list below) -->
   <canvas id="observatory-globe" aria-hidden="true"></canvas>
 
-  <!-- Control rail — two ALWAYS-VISIBLE pills (Filter + List), no menu to open. Desktop: a
-       vertically-centred left rail (clears the cocoex wordmark); mobile: bottom-centred row.
+  <!-- Control rail — the Filter pill + the Globe | List toggle, bottom-centred (V-19). Was a
+       vertically-centred left rail on desktop until 2026-12-05.
        Hidden until .globe-active, so it's naturally absent in reduced-motion / no-WebGL2 mode
        (where the list IS the page). Zoom is gesture-only now (pinch + scroll), no slider. -->
   <div class="filter-wrap">
@@ -55,22 +80,24 @@
          The .filter-control wrapper is the panel's positioning anchor. Narrows the globe + list
          to the TRUE matching set (S-2). -->
     <div class="filter-control">
-      <button id="observatory-filter-toggle" class="filter-pill" type="button"
+      <button id="observatory-filter-toggle" class="filter-pill comet-pill-dark" type="button"
               aria-expanded="false" aria-controls="observatory-filter-panel" aria-label="Filter campaigns">
         <span class="pill-glass" aria-hidden="true"></span>
-        <span class="filter-pill-label">Filter</span>
+        <span class="filter-pill-label">Filter<span class="filter-pill-count"></span></span>
       </button>
       <div id="observatory-filter-panel" class="filter-panel" hidden>
         <!-- facet groups built by observatory.js from the live campaign set -->
       </div>
     </div>
 
-    <!-- Globe ↔ list view toggle (G-C): switch to the accessible list as a sighted peer. -->
-    <button id="observatory-view-toggle" class="view-pill" type="button"
-            aria-pressed="false" aria-label="Toggle list view">
+    <!-- Globe | List view toggle (G-C; restyled 2026-12-12 as the dark twin of the cocoex.xyz
+         Stardust | Horizon toggle): two options and a sliding thumb under the current view. -->
+    <div id="observatory-view-toggle" class="view-toggle comet-pill-dark" role="group" aria-label="View">
       <span class="pill-glass" aria-hidden="true"></span>
-      <span class="view-pill-label">List</span>
-    </button>
+      <span class="view-thumb" aria-hidden="true"></span>
+      <button class="view-opt" type="button" data-view="globe" aria-pressed="true">Globe</button>
+      <button class="view-opt" type="button" data-view="list" aria-pressed="false">List</button>
+    </div>
   </div>
 
   <!-- Tile flip-card: tap a tile → it flips to its details (name + cause + description) -->
@@ -85,9 +112,13 @@
 
   <!-- Accessible / reduced-motion / no-WebGL2 fallback: the real campaign list -->
   <main id="observatory-list" class="observatory-list" aria-label="Campaign archive">
-    <h1 class="observatory-list-title">Muse Archive</h1>
+    <h1 class="observatory-list-title"><img class="observatory-list-logo" src="/assets/images/muse/muse-logo-web.webp" width="175" height="160" alt="Muse"> Archive</h1>
+    <!-- subtitle: no count (Memo 2026-12-12: "we don't need to number them") -->
+    <p class="observatory-list-intro">Stardust and Horizon</p>
+    <!-- What a Stardust and a Horizon are (Memo, 2026-12-12): moved up from the "Muses without a
+         campaign yet" section, since this header is where the two are first named. JS fills it. -->
+    <p class="observatory-list-about"></p>
     <span class="archive-beam" aria-hidden="true"></span>
-    <p class="observatory-list-intro">The archive of cocoex's Stardust and Horizon campaigns.</p>
     <ul class="observatory-list-items"><!-- built from campaigns.json by observatory.js --></ul>
 
     <!-- Dormant-cause invitation (G-H): the accessible peer of the globe's CTA discs. A distinct
