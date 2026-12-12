@@ -51,6 +51,7 @@ body.observatory {
    is here so the flip's dim (body.flip-open) fades both ways. */
 #observatory-cloud,
 #observatory-halo,
+#observatory-dust,
 #observatory-starfield,
 #observatory-globe {
   position: fixed;
@@ -95,6 +96,9 @@ body.observatory {
           mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='400'%3E%3Cfilter%20id='h'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.011'%20numOctaves='2'%20seed='9'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='matrix'%20values='0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%201.5%20-0.35'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23h)'/%3E%3C/svg%3E") center / 165% 165% no-repeat;
   pointer-events: none;
 }
+/* Dust halo (UX-15, Memo 2026-12-12): replaces the CSS halo while body.halo-dust is set. */
+#observatory-dust { z-index: 1; pointer-events: none; }
+body.halo-dust #observatory-halo { display: none !important; }
 #observatory-starfield {
   z-index: 2;
   mix-blend-mode: screen;   /* composite stars over the cloud + halo below */
@@ -107,8 +111,23 @@ body.observatory {
    overflow — toggling overflow on the propagating <body> didn't re-enable scroll on Safari. */
 body.globe-active #observatory-cloud,
 body.globe-active #observatory-halo,
+body.globe-active #observatory-dust,
 body.globe-active #observatory-starfield,
 body.globe-active #observatory-globe { display: block; }
+
+/* Boot guard: the globe will run (html.globe-boot, set in <head>) but hasn't started yet. Hide the
+   List the same way as below so it doesn't flash between first paint and globe-active. */
+html.globe-boot body:not(.globe-active):not(.list-only) .observatory-list {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* When the globe is active the list is hidden VISUALLY but kept in the
    accessibility tree (keyboard + screen-reader path; the canvas is aria-hidden).
@@ -143,7 +162,8 @@ body.globe-active.list-view .observatory-list {
 body.globe-active.list-view #observatory-globe,
 body.globe-active.list-view #observatory-starfield,
 body.globe-active.list-view #observatory-cloud,
-body.globe-active.list-view #observatory-halo { display: none; }
+body.globe-active.list-view #observatory-halo,
+body.globe-active.list-view #observatory-dust { display: none; }
 
 /* ── accessible list fallback ───────────────────────────────────────────────── */
 .observatory-list {
@@ -151,23 +171,26 @@ body.globe-active.list-view #observatory-halo { display: none; }
   margin: 0 auto;
   padding: clamp(72px, 12vh, 140px) clamp(20px, 6vw, 48px) clamp(64px, 12vh, 140px);
 }
+/* Header B (Memo, 2026-12-10): a small left-aligned editorial title + a count line + the beam as
+   a full-width rule, like a publication index (was a 72px centred uppercase title). */
 .observatory-list-title {
-  margin: 0 0 8px;
-  font-weight: 700;
-  font-size: clamp(36px, 7vw, 72px);
-  line-height: 0.95;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;         /* big uppercase serif title (toggle idiom) */
-  text-align: center;
-  text-wrap: balance;                /* never strand a single word on its own line */
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(26px, 3.4vw, 32px);
+  line-height: 1.1;
+  text-align: left;
 }
-/* the ONE spectrum beam on this page: a thin animated muse-rainbow rule under the title.
+/* Header A (Memo, 2026-12-11): the Muse logo stands in for the word "Muse", inline before
+   "Archive"; the img alt keeps the heading's accessible name "Muse Archive". */
+.observatory-list-title:has(.observatory-list-logo) { display: flex; align-items: center; gap: 0.4em; }
+.observatory-list-logo { height: clamp(44px, 5.2vw, 58px); width: auto; flex: 0 0 auto; }
+/* the ONE spectrum beam on this page: a thin animated muse-rainbow rule under the header.
    The gradient ends on its start colour so the slide loops seamlessly; frozen for reduced-motion. */
 .archive-beam {
   display: block;
-  width: clamp(120px, 28vw, 260px);
-  height: 3px;
-  margin: clamp(20px, 3vw, 28px) auto 0;
+  width: 100%;
+  height: 2px;
+  margin: 0 0 clamp(24px, 4vw, 40px);
   border-radius: 2px;
   background: linear-gradient(90deg,
     #D54D2E, #D48348, #F8D86A, #8CB07F, #5783A6, #5E47A1, #7F49A2, #D54D2E);
@@ -176,28 +199,38 @@ body.globe-active.list-view #observatory-halo { display: none; }
 }
 @keyframes beam-flow { to { background-position: -200% 0; } }
 .observatory-list-intro {
-  margin: clamp(20px, 3vw, 28px) 0 clamp(32px, 6vw, 56px);
+  margin: 6px 0 14px;
   color: rgba(255, 255, 255, 0.6);
-  font-size: clamp(16px, 1.8vw, 20px);
-  text-align: center;
+  font-size: 15px;
+  text-align: left;
   text-wrap: pretty;                 /* avoid a one-word last line (widow) */
 }
 .observatory-list-items { list-style: none; margin: 0; padding: 0; }
 
 .observatory-list-link {
   --accent: var(--color-white, #fff);
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 2.5vw, 20px);
-  padding: clamp(16px, 2.5vw, 22px) 4px;
+  --row-bleed: clamp(12px, 3vw, 28px);   /* how far the back face bleeds into the side gutters */
+  display: block;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   color: inherit;
   text-decoration: none;
-  transition: transform 0.2s var(--ease-out), background 0.2s ease;
 }
-@media (hover: hover) and (pointer: fine) {
-  a.observatory-list-link:hover { transform: translateX(14px); }   /* GPU transform, not padding-left (no reflow) */
+/* Heat row (Memo, 2026-12-11): .row-card stacks two faces in one grid cell. The front is the
+   row; the back is the same content in the inverse colourway. The cursor is a heat source
+   (initRowHeat): a muse-hued warmth builds around it, then the inverse face spreads outward from
+   it with a soft edge. Both faces bleed into the gutters by --row-bleed and pad it back, so the
+   front's text sits exactly where the old row did. */
+.row-card { display: grid; }
+.row-face {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.5vw, 20px);
+  margin: 0 calc(-1 * var(--row-bleed));
+  padding: clamp(16px, 2.5vw, 22px) calc(4px + var(--row-bleed));
+  border-radius: 14px;
 }
+.row-back { opacity: 0; transition: opacity 0.45s var(--ease-out); }
 
 .observatory-list-chip {
   flex: 0 0 auto;
@@ -303,15 +336,18 @@ body.list-only .observatory-list-name { color: #1a1a1a; }
 body.list-view .observatory-list-intro,
 body.list-only .observatory-list-intro { color: rgba(0, 0, 0, 0.55); }
 body.list-view .observatory-list-meta,
-body.list-only .observatory-list-meta { color: rgba(0, 0, 0, 0.5); }
+body.list-only .observatory-list-meta { color: rgba(0, 0, 0, 0.7); }   /* 0.7: AA 4.5:1 at rest and over the heat photo (2026-12-11) */
 body.list-view .observatory-list-soon,
-body.list-only .observatory-list-soon { color: rgba(0, 0, 0, 0.4); }
+body.list-only .observatory-list-soon { color: rgba(0, 0, 0, 0.7); }   /* 0.7: AA (was 0.4, 2.9:1; audit 2026-12-12) */
 /* a11y: the small eyebrow + arrow go INK on white — a pale muse hue (thunor/rabu) fails AA as
    11px text on #FAFAFA. The muse colour still rides each row via the glyph marker (below). */
 body.list-view .observatory-list-eyebrow,
-body.list-only .observatory-list-eyebrow { color: rgba(0, 0, 0, 0.55); }
+body.list-only .observatory-list-eyebrow { color: rgba(0, 0, 0, 0.7); }
 body.list-view .observatory-list-go,
 body.list-only .observatory-list-go { color: rgba(0, 0, 0, 0.4); }
+/* The invite rows' "Start →" is text, not just an arrow: AA like the other row text (audit 2026-12-12). */
+body.list-view .observatory-invite .observatory-list-go,
+body.list-only .observatory-invite .observatory-list-go { color: rgba(0, 0, 0, 0.7); }
 /* "View more" inverse — ink-on-white to read on the light list page */
 body.list-view .observatory-list-more,
 body.list-only .observatory-list-more {
@@ -333,43 +369,74 @@ body.list-view .observatory-list-glyph,
 body.list-only .observatory-list-glyph {
   background: color-mix(in srgb, var(--accent) 85%, #1a1a1a);
 }
-/* glass hover (light archive): a soft muse-tint highlight that BLEEDS past the text into the row
-   gutters (so it never crops tight on the titles), carrying a subtle feTurbulence grain. Two
-   pseudos sit behind the row content (::before = tint, ::after = grain); the row itself stays
-   transparent + relatively-positioned. Fades in on hover; a gentle nudge stays. */
-body.list-view .observatory-list-link,
-body.list-only .observatory-list-link { position: relative; }
-body.list-view .observatory-list-link::before,
-body.list-only .observatory-list-link::before,
-body.list-view .observatory-list-link::after,
-body.list-only .observatory-list-link::after {
+/* Back face = the INVERSE colourway of the light list: near-black card, off-white
+   ink, the muse glyph + arrow in the muse's own hue (lifted toward white so the deep muses still
+   read on black). */
+body.list-view .row-back,
+body.list-only .row-back {
+  background: #141414;
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+}
+body.list-view .row-back .observatory-list-name,
+body.list-only .row-back .observatory-list-name { color: var(--color-offwhite, #FAFAFA); }
+body.list-view .row-back .observatory-list-eyebrow,
+body.list-only .row-back .observatory-list-eyebrow { color: rgba(255, 255, 255, 0.62); }
+body.list-view .row-back .observatory-list-meta,
+body.list-only .row-back .observatory-list-meta,
+body.list-view .row-back .observatory-list-soon,
+body.list-only .row-back .observatory-list-soon { color: rgba(255, 255, 255, 0.55); }
+body.list-view .row-back .observatory-list-glyph,
+body.list-only .row-back .observatory-list-glyph,
+body.list-view .row-back .observatory-list-chip,
+body.list-only .row-back .observatory-list-chip { background: color-mix(in srgb, var(--accent) 80%, #fff); }
+body.list-view .row-back .observatory-list-go,
+body.list-only .row-back .observatory-list-go {
+  color: color-mix(in srgb, var(--accent) 80%, #fff);
+  opacity: 1;
+}
+/* Without the heat effect (touch, reduced motion, no JS) the inverse face simply fades in on
+   keyboard focus or hover. */
+body:not([data-row-hover="heat"]) a.observatory-list-link:focus-visible .row-back { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  body:not([data-row-hover="heat"]) a.observatory-list-link:hover .row-back { opacity: 1; }
+}
+/* Heat on (2026-12-11, Memo: "image only, no black"): hovering no longer brings in the inverse
+   face. The front's warm muse glow (--glow) sits over a pre-blurred copy of the campaign's hero
+   (thumbs.mjs → thumb/hero-blur.webp, set as --hero-blur by initRowHeat on a row's first hover),
+   cropped to the row. The image shows through a soft circle around the cursor that widens with the
+   heat (--glow, then --reveal), so moving the mouse paints it in. Both layers sit behind the text
+   (isolation + z-index -1); no CSS blur or blend runs per frame. */
+body[data-row-hover="heat"] .row-front { position: relative; isolation: isolate; }
+body[data-row-hover="heat"] .row-front::before,
+body[data-row-hover="heat"] .row-front::after {
   content: "";
   position: absolute;
-  inset: 1px calc(-1 * clamp(16px, 4vw, 40px));   /* bleed left/right into the gutter */
+  inset: 0;
   z-index: -1;
-  border-radius: 14px;
-  opacity: 0;
+  border-radius: inherit;
   pointer-events: none;
-  transition: opacity 0.25s var(--ease-out);
 }
-body.list-view .observatory-list-link::before,
-body.list-only .observatory-list-link::before {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+body[data-row-hover="heat"] .row-front::before {
+  background: var(--hero-blur, none) center / cover no-repeat;
+  -webkit-mask-image: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    rgba(0, 0, 0, calc(var(--glow, 0) * 0.25)) calc(var(--reveal, 0px) * 0.6),
+    transparent calc(90px + var(--glow, 0) * 260px + var(--reveal, 0px)));
+          mask-image: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    rgba(0, 0, 0, calc(var(--glow, 0) * 0.25)) calc(var(--reveal, 0px) * 0.6),
+    transparent calc(90px + var(--glow, 0) * 260px + var(--reveal, 0px)));
 }
-body.list-view .observatory-list-link::after,
-body.list-only .observatory-list-link::after {
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 150px 150px;
+body[data-row-hover="heat"] .row-front::after {
+  background: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%),
+    color-mix(in srgb, var(--accent) calc(var(--glow, 0) * 30%), transparent) 0,
+    color-mix(in srgb, var(--accent) calc(var(--glow, 0) * 10%), transparent) calc(50px + var(--glow, 0) * 180px),
+    transparent calc(110px + var(--glow, 0) * 360px));
 }
-@media (hover: hover) and (pointer: fine) {
-  body.list-view a.observatory-list-link:hover,
-  body.list-only a.observatory-list-link:hover { transform: translateX(8px); }
-  body.list-view a.observatory-list-link:hover::before,
-  body.list-only a.observatory-list-link:hover::before { opacity: 1; }
-  body.list-view a.observatory-list-link:hover::after,
-  body.list-only a.observatory-list-link:hover::after { opacity: 0.14; }
-}
+/* Subtle on purpose (Memo, 2026-12-11): the text stays dark at every heat and must keep its
+   contrast for everyone, so the photo stays faint (max 25%) and the glow light. Tried and dropped:
+   white text over a deep tint, an inverse (difference) blend, an off-white halo. */
+/* Keyboard focus still shows the inverse face at once (a clear focus state). It is lifted above the
+   front, which the heat makes position: relative (else the dark front text covers the light back). */
+body[data-row-hover="heat"] a.observatory-list-link:focus-visible .row-back { opacity: 1; transition: none; position: relative; z-index: 1; }
 
 /* ── dormant-cause invitation (G-H) — the accessible peer of the globe's CTA discs ──────────────
    A distinct, labelled sub-section under the archive list (NOT archive rows — honours A-4). Its ROWS
@@ -382,14 +449,13 @@ body.list-only .observatory-list-link::after {
   padding-top: clamp(32px, 5vw, 56px);
   border-top: 1px solid rgba(0, 0, 0, 0.14);
 }
+/* matches the list's header B (Memo, 2026-12-10): same small sentence-case Canela title + 15px line */
 .observatory-invite-title {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   font-family: var(--font-canela);
-  font-weight: 700;
-  font-size: clamp(24px, 4vw, 40px);
-  line-height: 1.02;
-  text-transform: uppercase;
-  letter-spacing: -0.005em;
+  font-weight: 400;
+  font-size: clamp(26px, 3.4vw, 32px);
+  line-height: 1.1;
   text-wrap: balance;
   color: #1a1a1a;
 }
@@ -397,7 +463,7 @@ body.list-only .observatory-list-link::after {
   margin: 0 0 clamp(20px, 3vw, 32px);
   max-width: 52ch;
   color: rgba(0, 0, 0, 0.6);
-  font-size: clamp(15px, 1.7vw, 18px);
+  font-size: 15px;
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -1056,7 +1122,8 @@ body.globe-active .filter-wrap { display: flex; }
 body.flip-open #observatory-globe { opacity: 0; }
 body.flip-open #observatory-starfield,
 body.flip-open #observatory-cloud,
-body.flip-open #observatory-halo { opacity: 0.22; }
+body.flip-open #observatory-halo,
+body.flip-open #observatory-dust { opacity: 0.22; }
 
 @media (prefers-reduced-motion: reduce) {
   .tile-flip-card,
@@ -1126,7 +1193,62 @@ body.list-view .globe-caption { display: none; }
   .hint-touch { display: none; }
   .hint-pointer { display: inline; }
 }
-/* Mobile: centred just above the pill row (desktop keeps it left-aligned, same height). */
+/* Idle swipe hint (Memo, 2026-12-12): a white disc (36px, 0.55) moves up and to the right on a
+   straight diagonal with a short fading trail as wide as the disc, in the lower third above the pills. The globe doesn't move.
+   initSwipeHint() adds .is-playing to run it once; it never shows after the first interaction. */
+.swipe-hint {
+  position: fixed;
+  left: 50%;
+  top: 69%;                    /* mobile: the gap under the focused disc */
+  z-index: 5;
+  width: 240px;
+  height: 36px;
+  margin: -18px 0 0 -120px;
+  transform: rotate(-15deg);   /* a rising diagonal (Memo); 15° keeps it in the gap above the pills */
+  pointer-events: none;
+}
+@media (min-width: 768px) { .swipe-hint { top: 83%; } }   /* between the focused disc and the pills */
+.swipe-hint[hidden],
+body:not(.globe-active) .swipe-hint,
+body.list-view .swipe-hint,
+body.flip-open .swipe-hint { display: none; }
+.swipe-hint-mover { position: absolute; left: 0; top: 0; width: 36px; height: 36px; opacity: 0; }
+.swipe-hint-dot { position: absolute; inset: 0; border-radius: 50%; background: #fff; }
+.swipe-hint-trail {
+  position: absolute;
+  right: 18px;                 /* ends at the disc's centre */
+  top: 0;
+  width: 130px;
+  height: 36px;                /* the disc's diameter (Memo, 2026-12-12) */
+  border-radius: 99px;
+  /* eased fade: stays faint for most of its length, gathers only near the disc */
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.25) 72%, rgba(255, 255, 255, 0.5) 90%, #fff 100%);
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+.swipe-hint.is-playing .swipe-hint-mover {
+  animation: swipe-hint-move 1.8s cubic-bezier(0.4, 0, 0.2, 1) both, swipe-hint-fade 1.8s linear both;
+}
+.swipe-hint.is-playing .swipe-hint-trail { animation: swipe-hint-trail 1.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes swipe-hint-move { 0%, 15% { transform: translateX(0); } 75% { transform: translateX(204px); } 100% { transform: translateX(214px); } }
+@keyframes swipe-hint-fade { 0% { opacity: 0; } 15%, 75% { opacity: 0.55; } 100% { opacity: 0; } }
+@keyframes swipe-hint-trail { 0%, 15% { transform: scaleX(0); } 60% { transform: scaleX(1); } 100% { transform: scaleX(0.3); } }
+@media (prefers-reduced-motion: reduce) { .swipe-hint { display: none; } }
+
+/* Desktop (Memo, 2026-12-11): top centre, level with the cocoex wordmark, where the eye lands
+   first (it sat bottom-left above the pills and went unseen). Mobile keeps it centred above the
+   pill row (below). */
+@media (min-width: 768px) {
+  .globe-caption {
+    top: clamp(16px, 3vw, 28px);
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+}
+/* Mobile: centred just above the pill row. */
 @media (max-width: 767px) {
   .globe-caption {
     left: 50%;

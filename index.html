@@ -6,6 +6,25 @@
   <meta name="description" content="The Muse Archive: cocoex's archive of Stardust and Horizon campaigns, charted as a globe of the seven muses.">
   <meta name="theme-color" content="#000000">
   <title>Muse Archive</title>
+  <!-- Boot guard (Memo, 2026-12-11): decide globe vs list BEFORE first paint, so the List (the
+       no-JS fallback) doesn't flash while campaigns.json loads. Same test as maybeInitGlobe().
+       Safety net: if the app never starts (script/data failure), show the List after 6 s. -->
+  <script>
+    (function () {
+      try {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return;
+        var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+        var root = document.documentElement;
+        root.classList.add('globe-boot');
+        setTimeout(function () {
+          var b = document.body.classList;
+          if (!b.contains('globe-active') && !b.contains('list-only')) root.classList.remove('globe-boot');
+        }, 6000);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="canonical" href="https://archive.cocoex.xyz/">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -35,12 +54,18 @@
     <p class="globe-caption-line">Every campaign cocoex has set in motion.</p>
     <p class="globe-caption-hint"><span class="hint-touch">Drag to turn · tap a disc to open</span><span class="hint-pointer">Drag to turn · click a disc to open</span></p>
   </div>
+  <!-- Idle swipe hint (Memo, 2026-12-12): a white disc that swipes once in a while until the visitor
+       first touches the page (initSwipeHint in observatory.js). Decorative, so aria-hidden. -->
+  <div id="observatory-swipe-hint" class="swipe-hint" aria-hidden="true" hidden><span class="swipe-hint-mover"><span class="swipe-hint-trail"></span><span class="swipe-hint-dot"></span></span></div>
 
   <!-- Cosmic backdrop (behind the globe; shown only when the globe is active).
        Cloud = intro cosmic-noise nebula; halo = the atmosphere hugging the sphere;
        both sit under the starfield (screen-blended) so the nebula + glow read. -->
   <canvas id="observatory-cloud" aria-hidden="true"></canvas>
   <div id="observatory-halo" aria-hidden="true"></div>
+  <!-- Dust halo (UX-15): the eclipse glow as turning dust, drawn by halo-dust.js. With it on, the
+       CSS halo above is hidden (body.halo-dust); HALO_STYLE in observatory.js switches back. -->
+  <canvas id="observatory-dust" aria-hidden="true"></canvas>
   <canvas id="observatory-starfield" aria-hidden="true"></canvas>
 
   <!-- The globe (decorative; the accessible source of truth is the list below) -->
@@ -85,9 +110,11 @@
 
   <!-- Accessible / reduced-motion / no-WebGL2 fallback: the real campaign list -->
   <main id="observatory-list" class="observatory-list" aria-label="Campaign archive">
-    <h1 class="observatory-list-title">Muse Archive</h1>
-    <span class="archive-beam" aria-hidden="true"></span>
+    <h1 class="observatory-list-title"><img class="observatory-list-logo" src="/assets/images/muse/muse-logo-web.webp" width="175" height="160" alt="Muse"> Archive</h1>
+    <!-- count line: observatory.js fills in the number once campaigns.json loads; this static
+         text stays if it can't load. -->
     <p class="observatory-list-intro">The archive of cocoex's Stardust and Horizon campaigns.</p>
+    <span class="archive-beam" aria-hidden="true"></span>
     <ul class="observatory-list-items"><!-- built from campaigns.json by observatory.js --></ul>
 
     <!-- Dormant-cause invitation (G-H): the accessible peer of the globe's CTA discs. A distinct

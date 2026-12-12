@@ -61,8 +61,8 @@ see the 2026-06-23 section in [decisions.md](decisions.md). What's still open:
 
 - **Q · Landing intro redesign.** *Resolved 2026-12-05 (Memo chose direction A).* The
   full-screen "Muse Archive" intro overlay is gone. The globe now shows at once with a quiet
-  caption (Space Mono label "Muse Archive", one Canela line, a drag/tap hint) bottom-left on
-  desktop and centred above the pill row on mobile; it fades on the first pointer/wheel/key
-  interaction and is skipped when returning via "← Archive" (#archive). Space Mono is
+  caption (Space Mono label "Muse Archive", one Canela line, a drag/tap hint) top centre on
+  desktop (UX-8) and centred above the pill row on mobile; it fades on the first pointer/wheel/key
+  interaction and is skipped when returning via the "←" back link (#archive). Space Mono is
   self-hosted (`public/assets/fonts/`, OFL, Latin subset), not loaded from Google Fonts.
   Possible later step: direction C (a Muse-constellation entrance) once S003 is closed out.

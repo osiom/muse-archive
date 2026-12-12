@@ -14,6 +14,7 @@ import './observatory.css';
 import { Globe } from './globe.js';
 import { createStarfield } from '../webgl/starfield.js';
 import { createIntroStarfield } from '../webgl/intro-starfield.js';
+import { createDustHalo } from './halo-dust.js';
 import { CAMPAIGN_CAP, makeSeed, sample, filterCampaigns, expandToLeaves } from './selection.js';
 import { MUSES } from '../data.js';
 
@@ -98,6 +99,13 @@ let dormantCTAs = [];
 // Halo radius = geometric-equator projection × this. <1 pulls the ring in from the
 // radius-2 equator onto the PERCEIVED tile-cloud edge (round 6 — halo was oversized).
 const HALO_FIT = 0.70;
+// Halo style (UX-15, Memo 2026-12-12): 'dust' = the turning dust eclipse glow (halo-dust.js);
+// 'classic' = the earlier CSS ring (#observatory-halo), kept as a one-line way back.
+const HALO_STYLE = 'dust';
+const DUST_TURN = 1;   // dust turn per globe turn (about the vertical axis), 1 = the same rate
+// Phones (Memo): the globe's outline sits just off a narrow screen, so the dust would be lost there.
+// Below 768px its ring is pulled in to this share of the outline so the rim shows top and bottom.
+const DUST_PULL_NARROW = 0.85;
 
 let currentFocus = null; // the tile currently snapped to centre (drives tap → flip)
 
@@ -119,15 +127,21 @@ async function boot() {
     }));
   } catch (err) {
     console.error('[observatory] failed to load campaigns.json:', err);
+    document.documentElement.classList.remove('globe-boot'); // no globe coming: show the List
     return; // the static list intro stays; nothing else to show
   }
 
   // The list is the complete, honest archive (layer 4 find/scan view).
   renderList(campaigns);
+  // Header B count line (Memo, 2026-12-10): the whole archive, not the filtered set.
+  const intro = document.querySelector('.observatory-list-intro');
+  const total = realCampaigns(campaigns).length;
+  if (intro && total) intro.textContent = `${total} campaign${total === 1 ? '' : 's'} · Stardust and Horizon`;
   // Dormant causes (no campaign yet) → CTA discs on the globe + an accessible invite block in the
   // list (G-H). Computed ONCE from the full archive so dormancy doesn't flicker with the sample.
   dormantCTAs = dormantMuseCTAs(realCampaigns(campaigns));
   renderInvite();
+  initRowHeat();
   // The globe is a BOUNDED view (decision G-A/S-1): a session-stable random sample of up to
   // 42 campaigns (the full icosahedron — muses left the globe, so no vertices are reserved).
   // makeSeed() keeps it stable within the visit, fresh next time. Filters replace this with
@@ -153,7 +167,7 @@ const MUSE_HEXES = Object.values(MUSE_HEX);
 const thumbUrl = (p) => (p ? p.replace(/\/([^/]+)\.[^.]+$/, '/thumb/$1.webp') : p);
 
 function buildItems(campaigns, { filtered = false } = {}) {
-  const items = expandToLeaves(campaigns).map((c) => ({
+  const items = expandToLeaves(campaigns, undefined, undefined, makeSeed()).map((c) => ({
     kind: 'campaign',
     title: c.title,
     cause: c.cause,
@@ -229,18 +243,60 @@ function buildItems(campaigns, { filtered = false } = {}) {
   return items;
 }
 
+// ── idle swipe hint (Memo, 2026-12-12) ──────────────────────────────────────────────────────
+// For visitors who look but don't know the globe turns: after HINT_FIRST_MS with no interaction a
+// white disc swipes across (CSS, .swipe-hint), then again every HINT_EVERY_MS, at most HINT_MAX
+// times. The first press, wheel or key anywhere removes it for good (same events as the caption).
+// It waits while the tab is hidden or the List / an open disc / the filter panel is showing, and
+// skips visitors back from a record page (#archive), who already know. The globe never moves.
+const HINT_FIRST_MS = 4000;
+const HINT_EVERY_MS = 8000;
+const HINT_MAX = 3;
+function initSwipeHint() {
+  const hint = document.getElementById('observatory-swipe-hint');
+  if (!hint || location.hash === '#archive') return;
+  const events = ['pointerdown', 'wheel', 'keydown'];
+  let shown = 0;
+  let timer = 0;
+  const busy = () => document.hidden
+    || document.body.classList.contains('list-view')
+    || document.body.classList.contains('flip-open')
+    || !!document.querySelector('.filter-panel.is-open');
+  const play = () => {
+    if (busy()) { timer = setTimeout(play, HINT_EVERY_MS); return; }   // try again later; not counted
+    hint.hidden = false;
+    hint.classList.remove('is-playing');
+    void hint.offsetWidth;                     // restart the CSS animation
+    hint.classList.add('is-playing');
+    if (++shown < HINT_MAX) timer = setTimeout(play, HINT_EVERY_MS);
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    hint.remove();
+    events.forEach((e) => window.removeEventListener(e, stop));
+  };
+  events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+  timer = setTimeout(play, HINT_FIRST_MS);
+}
+
 // ── globe caption (intro direction A, 2026-12-05) ─────────────────────────────────────────
 // Replaced the full-screen intro overlay: the globe shows at once, with a quiet caption
 // (label · one line · how-to hint) that fades on the visitor's first interaction with the page.
-// Visitors arriving back from a record page ("← Archive" carries #archive) are already oriented,
+// Visitors arriving back from a record page (the "←" back link carries #archive) are already oriented,
 // so they never see it; the hash is dropped from the URL either way.
+// Once per browser session (Memo, 2026-12-10): a refresh doesn't bring it back; closing and
+// reopening the browser does. sessionStorage can throw (blocked storage) → then it just shows.
+const CAPTION_SEEN_KEY = 'muse-caption-seen';
 function initCaption() {
   const caption = document.getElementById('observatory-caption');
   const cameFromArchive = location.hash === '#archive';
   if (cameFromArchive) history.replaceState(null, '', location.pathname + location.search);
-  if (!caption || cameFromArchive) return;
+  let seen = false;
+  try { seen = sessionStorage.getItem(CAPTION_SEEN_KEY) === '1'; } catch { /* storage blocked */ }
+  if (!caption || cameFromArchive || seen) return;
 
   caption.hidden = false;
+  try { sessionStorage.setItem(CAPTION_SEEN_KEY, '1'); } catch { /* storage blocked */ }
   const events = ['pointerdown', 'wheel', 'keydown'];
   const fade = () => {
     caption.classList.add('is-faded');
@@ -261,6 +317,7 @@ function maybeInitGlobe(landing, allCampaigns) {
 
   // Globe caption: only on the globe path (list-only visitors never see it; the list explains
   // itself). It sits over the live globe and fades on the first interaction.
+  initSwipeHint();   // before initCaption, which drops the #archive hash it also reads
   initCaption();
 
   const canvas = document.getElementById('observatory-globe');
@@ -276,6 +333,10 @@ function maybeInitGlobe(landing, allCampaigns) {
   const cloud = createIntroStarfield('observatory-cloud');
   cloud.init();
   const halo = document.getElementById('observatory-halo');
+  const dustCanvas = HALO_STYLE === 'dust' ? document.getElementById('observatory-dust') : null;
+  const dust = dustCanvas ? createDustHalo(dustCanvas) : null;
+  if (dust) document.body.classList.add('halo-dust');
+  let dustAngle = 0;
 
   // mobile sits closer (camera too far at the desktop default on a narrow viewport).
   // Round 8 — one default for all devices: the focused-tile screen size as a fraction of the
@@ -303,6 +364,13 @@ function maybeInitGlobe(landing, allCampaigns) {
           const r = globe.getSphereScreenRadius?.();
           const fit = r ? r * HALO_FIT : 0;
           if (fit && Math.abs(fit - lastHaloR) > 0.5) { halo.style.setProperty('--halo-r', Math.round(fit) + 'px'); lastHaloR = fit; }
+        }
+        // the dust turns with the globe: its spin about the vertical axis (a sideways drag + its
+        // coast) becomes a turn about the screen centre.
+        if (dust) {
+          const c = globe.control;
+          if (c) dustAngle += c.rotationVelocity * 2 * Math.PI * c.rotationAxis[1] * DUST_TURN;
+          dust.update(lastHaloR * (innerWidth < 768 ? DUST_PULL_NARROW : 1), dustAngle);
         }
       },
     });
@@ -741,6 +809,17 @@ function initViewToggle(globe) {
   btn.addEventListener('click', () => {
     setListView(!document.body.classList.contains('list-view'), globe);
   });
+
+  // A1 (2026-12-11): on the globe the list is sr-only-clipped but its links stay focusable, so
+  // Tab past the pills landed on invisible links. Keyboard focus entering the list now switches
+  // the page to the List view, so the focused row is visible. Screen readers still read the list
+  // in place; the List/Globe pill switches back.
+  const list = document.getElementById('observatory-list');
+  list?.addEventListener('focusin', (e) => {
+    if (document.body.classList.contains('list-view')) return;
+    setListView(true, globe);
+    e.target.scrollIntoView?.({ block: 'nearest' });
+  });
 }
 
 // ── per-pill muse colour ──────────────────────────────────────────────────────────────────
@@ -931,6 +1010,77 @@ function listSort(a, b) {
   return (a.number ?? 99) - (b.number ?? 99);
 }
 
+// Two-faced rows (Memo, 2026-12-11): the front is the row as it reads; the back is the SAME
+// content in the inverse colourway, revealed by the heat hover / keyboard focus (CSS +
+// initRowHeat). The back is aria-hidden, so the link's accessible name comes once.
+function rowFaces(html) {
+  return `<span class="row-card"><span class="row-face row-front">${html}</span>`
+    + `<span class="row-face row-back" aria-hidden="true">${html}</span></span>`;
+}
+
+// ── heat hover for the list rows (Memo, 2026-12-11; see observatory.css "Heat row") ───────────
+// Each row's heat climbs while the pointer rests on it and cools when it leaves. Heat runs
+// linearly in time; what you SEE is eased: --glow (warmth around the cursor) follows a smoothstep
+// from the start, and --reveal (the soft-edged inverse circle spreading from the cursor) only
+// begins at 40% heat and follows a smootherstep, so the row deepens gradually rather than snapping
+// black. Full turn ≈ 2.4 s of resting; cooling ≈ 1.3 s. Delegated on <main>, so rows re-rendered by
+// the filters keep working. Off for touch and reduced motion (the CSS fade stays).
+const HEAT_RISE_S = 2.4;
+const HEAT_FALL_S = 1.3;
+const HEAT_REVEAL_FROM = 0.4;
+function initRowHeat() {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const main = document.getElementById('observatory-list');
+  if (!main) return;
+  document.body.dataset.rowHover = 'heat';
+
+  const rows = new Map();   // link → { heat, on }
+  let raf = 0, last = 0;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - (last || now)) / 1000);
+    last = now;
+    let busy = false;
+    for (const [link, st] of rows) {
+      st.heat = Math.max(0, Math.min(1, st.heat + (st.on ? dt / HEAT_RISE_S : -dt / HEAT_FALL_S)));
+      const glow = smooth(Math.min(1, st.heat / 0.7));
+      const rev = smoother(Math.max(0, (st.heat - HEAT_REVEAL_FROM) / (1 - HEAT_REVEAL_FROM)));
+      const r = link.getBoundingClientRect();
+      const full = Math.hypot(r.width, r.height) + 140;   // + the feather, so the edge clears the row
+      link.style.setProperty('--glow', glow.toFixed(3));
+      link.style.setProperty('--reveal', (rev * full).toFixed(1) + 'px');
+      if (!st.on && st.heat === 0) rows.delete(link);
+      else if (st.on ? st.heat < 1 : st.heat > 0) busy = true;   // still warming or still cooling
+    }
+    raf = busy ? requestAnimationFrame(tick) : 0;
+    if (!raf) last = 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const linkOf = (e) => e.target.closest?.('a.observatory-list-link');
+
+  main.addEventListener('pointermove', (e) => {
+    const link = linkOf(e);
+    if (!link) return;
+    const face = link.querySelector('.row-front');
+    const r = (face || link).getBoundingClientRect();
+    link.style.setProperty('--hx', (e.clientX - r.left).toFixed(0) + 'px');
+    link.style.setProperty('--hy', (e.clientY - r.top).toFixed(0) + 'px');
+    const st = rows.get(link) || { heat: 0, on: false };
+    if (link.dataset.heroBlur && !link.style.getPropertyValue('--hero-blur')) {
+      link.style.setProperty('--hero-blur', `url('${link.dataset.heroBlur}')`);
+    }
+    st.on = true; rows.set(link, st); kick();
+  });
+  main.addEventListener('pointerout', (e) => {
+    const link = linkOf(e);
+    if (!link || link.contains(e.relatedTarget)) return;
+    const st = rows.get(link);
+    if (st) { st.on = false; kick(); }
+  });
+}
+
 function listRow(c) {
   const li = document.createElement('li');
   li.className = 'observatory-list-item';
@@ -939,6 +1089,9 @@ function listRow(c) {
   inner.className = 'observatory-list-link';
   if (c.url) inner.href = c.url;
   if (c.hex) inner.style.setProperty('--accent', c.hex);
+  // Heat hover image: the build's pre-blurred hero (thumbs.mjs). Only the path rides on the row;
+  // initRowHeat sets it as --hero-blur on the first hover, so nothing loads before that.
+  if (c.hero) inner.dataset.heroBlur = withBase(c.hero.replace(/[^/]+$/, 'thumb/hero-blur.webp'));
 
   const typeLabel = c.type === 'horizon' ? 'Horizon' : 'Stardust';
   const num = typeof c.number === 'number' ? ` ${String(c.number).padStart(3, '0')}` : '';
@@ -950,7 +1103,7 @@ function listRow(c) {
     ? `<span class="observatory-list-glyph" style="--glyph:url('${esc(withBase('/assets/images/muse/' + c.muse + '-white.png'))}')" aria-hidden="true"></span>`
     : '<span class="observatory-list-chip" aria-hidden="true"></span>';
 
-  inner.innerHTML = `
+  inner.innerHTML = rowFaces(`
     ${marker}
     <span class="observatory-list-text">
       <span class="observatory-list-eyebrow">${esc(eyebrow)}</span>
@@ -958,7 +1111,7 @@ function listRow(c) {
       ${meta ? `<span class="observatory-list-meta">${esc(meta)}</span>` : ''}
     </span>
     ${c.url ? '<span class="observatory-list-go" aria-hidden="true">→</span>' : '<span class="observatory-list-soon">soon</span>'}
-  `;
+  `);
 
   li.appendChild(inner);
   return li;
@@ -969,10 +1122,11 @@ function renderList(campaigns) {
   if (!ul) return;
   ul.innerHTML = '';
 
-  // globe-only density tiles aren't real archive entries — keep the list honest (A-4). Closed
-  // campaigns are hidden from the list entirely (Memo): the list is a forward-looking board of
-  // what's upcoming/ongoing, with the "muses without a campaign yet" invite section beneath it.
-  const rows = campaigns.filter((c) => !c.filler && c.status !== 'closed').slice().sort(listSort);
+  // globe-only density tiles aren't real archive entries — keep the list honest (A-4). Every real
+  // campaign is listed, closed included (Memo, 2026-12-07): the list is the non-globe, accessible
+  // path to the whole archive. listSort orders upcoming → ongoing → closed (newest first); the
+  // "muses without a campaign yet" invite section sits beneath it.
+  const rows = campaigns.filter((c) => !c.filler).slice().sort(listSort);
 
   rows.forEach((c, i) => {
     const li = listRow(c);
@@ -1013,14 +1167,14 @@ function renderInvite() {
   // the muse's myth hook. The link is the mailto: (not a record-page href).
   const rows = dormantCTAs.map((cta) => `
     <li class="observatory-list-item">
-      <a class="observatory-list-link" href="${esc(cta.action)}" style="--accent:${esc(cta.hex)}">
+      <a class="observatory-list-link" href="${esc(cta.action)}" style="--accent:${esc(cta.hex)}">${rowFaces(`
         <span class="observatory-list-glyph" style="--glyph:url('${esc(cta.symbol)}')" aria-hidden="true"></span>
         <span class="observatory-list-text">
           <span class="observatory-list-eyebrow">${esc(cta.cause)} · No campaign yet</span>
           <span class="observatory-list-name">${esc(cta.museName)}</span>
           <span class="observatory-list-meta">${esc(cta.hook)}</span>
         </span>
-        <span class="observatory-list-go" aria-hidden="true">Start →</span>
+        <span class="observatory-list-go" aria-hidden="true">Start →</span>`)}
       </a>
     </li>`).join('');
 

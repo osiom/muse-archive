@@ -83,6 +83,9 @@ function hexToRgb(hex) {
   return [parseInt(n.slice(0, 2), 16) / 255, parseInt(n.slice(2, 4), 16) / 255, parseInt(n.slice(4, 6), 16) / 255];
 }
 
+// Camera pull-back while the globe is held (M1). Was 2.5 + rotationVelocity × 80.
+const PRESS_PULLBACK = 0.4;
+
 export class Globe {
   TARGET_FRAME_DURATION = 1000 / 60;
   SPHERE_RADIUS = 2;
@@ -113,6 +116,7 @@ export class Globe {
   };
 
   smoothRotationVelocity = 0;
+  stretchVelocity = 0;   // M2: eased copy of the speed, used only for the disc stretch (no per-event wobble)
   scaleFactor = 1.0;
   fgBias = -1.5;   // foreground (symbol/label) LOD bias. Round 6 #2 (probe4, live globe): −1.5 ties
                    // the no-mip / mip-0 ceiling for symbol-edge acutance (Chrome 171.5 vs −0.5's
@@ -546,6 +550,10 @@ export class Globe {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
     this.smoothRotationVelocity = this.control.rotationVelocity;
+    // M2: ease the stretch toward the current speed (~0.15 per 60 fps frame) so uneven mouse/touch
+    // events don't make the discs' shape flicker.
+    const k = Math.min(1, 0.15 * deltaTime / this.TARGET_FRAME_DURATION);
+    this.stretchVelocity += (this.smoothRotationVelocity - this.stretchVelocity) * k;
   }
 
   #render() {
@@ -567,7 +575,7 @@ export class Globe {
       this.control.rotationAxis[0],
       this.control.rotationAxis[1],
       this.control.rotationAxis[2],
-      this.smoothRotationVelocity * 1.1,
+      this.stretchVelocity * 1.1,
     );
     gl.uniform1i(this.loc.uItemCount, Math.max(1, this.items.length));
     gl.uniform1i(this.loc.uAtlasSize, this.atlasSize);
@@ -632,7 +640,10 @@ export class Globe {
       const snapDirection = vec3.normalize(vec3.create(), this.#getVertexWorldPosition(nearestVertexIndex));
       this.control.snapTargetDirection = snapDirection;
     } else {
-      cameraTargetZ += this.control.rotationVelocity * 80 + 2.5;
+      // M1 (Memo, 2026-12-12): pressing used to pull the camera back by 2.5 + speed × 80, so the
+      // globe shrank to ~61% on every drag and sprang back on release ("intense"). Now a small,
+      // steady pull-back with no speed term: the globe barely breathes and doesn't pump with speed.
+      cameraTargetZ += PRESS_PULLBACK;
       damping = 7 / timeScale;
     }
 

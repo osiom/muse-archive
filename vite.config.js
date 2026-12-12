@@ -4,8 +4,8 @@ import observatory from './vite-plugin-observatory.mjs';
 
 export default defineConfig({
   root: '.',
-  // Root '/' for the custom domain (muse-observatory.xyz) and local dev; the GitHub Pages
-  // workflow sets GITHUB_PAGES=1 to serve under the project subpath instead.
+  // Root '/' for the custom domain (archive.cocoex.xyz) and local dev. GITHUB_PAGES=1 would serve
+  // under the old project subpath; the deploy workflow no longer sets it (dormant, DEPLOY-1).
   base: process.env.GITHUB_PAGES ? '/museobservatory/' : '/',
   plugins: [observatory()],
   build: {

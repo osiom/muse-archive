@@ -16,6 +16,8 @@ import sharp from 'sharp';
 
 const THUMB_PX = 512;        // matches the atlas CELL; the on-screen disc is far smaller still
 const THUMB_QUALITY = 78;
+const HERO_BLUR_PX = 360;    // list-row hover image: small, it's a soft gaussian blur anyway
+const HERO_BLUR_SIGMA = 7;
 
 /**
  * @param {object[]} idx Parsed campaign index (from campaignsJson) — photos are root-absolute
@@ -46,6 +48,26 @@ export async function generateThumbs(idx, publicDir) {
           .toFile(out);
         made++;
       } catch { /* non-fatal — globe degrades to a plain disc */ }
+    }
+    // List-row heat hover (2026-12-11): a small, pre-blurred copy of the hero, revealed under the
+    // muse glow around the cursor. Blurred HERE so the browser never runs a CSS blur per frame
+    // (Safari). Same caching + never-fatal rules; a missing file just means no image in the glow.
+    if (c.hero) {
+      const src = path.join(publicDir, c.hero.replace(/^\//, ''));
+      const out = path.join(path.dirname(src), 'thumb', 'hero-blur.webp');
+      try {
+        const [s, o] = await Promise.allSettled([fs.stat(src), fs.stat(out)]);
+        if (s.status === 'fulfilled' && !(o.status === 'fulfilled' && o.value.mtimeMs >= s.value.mtimeMs)) {
+          await fs.mkdir(path.dirname(out), { recursive: true });
+          await sharp(src)
+            .rotate()
+            .resize(HERO_BLUR_PX, null, { fit: 'inside' })
+            .blur(HERO_BLUR_SIGMA)
+            .webp({ quality: 60 })
+            .toFile(out);
+          made++;
+        }
+      } catch { /* non-fatal */ }
     }
   }
   return made;

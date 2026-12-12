@@ -107,7 +107,16 @@ export function sample(campaigns, n = CAMPAIGN_CAP, seed = 0) {
  * @param {number} [perCampaignCap=GLOBE_LEAVES_PER_CAMPAIGN] Max leaves any one campaign contributes.
  * @returns {object[]} New array of leaf records ({ ...campaign, hero: <photo|null> }), length <= cap.
  */
-export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = GLOBE_LEAVES_PER_CAMPAIGN) {
+// seed (optional, Memo 2026-12-12 "a different random globe after every refresh"): picks WHICH of
+// a campaign's photos become leaves (hero always kept) and shuffles the final leaf order, so each
+// page load shows a different mix. No seed → the original deterministic order (tests). buildItems always passes the load's seed, filters included.
+export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = GLOBE_LEAVES_PER_CAMPAIGN, seed = null) {
+  const rand = seed == null ? null : mulberry32(seed >>> 0);
+  const shuffled = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
   const list = Array.isArray(campaigns) ? campaigns : [];
   const max = Math.max(0, Math.floor(cap));
   const perC = Math.max(1, Math.floor(perCampaignCap)); // always at least the hero/placeholder leaf
@@ -117,7 +126,8 @@ export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = G
     const exclude = new Set(Array.isArray(c.globeExclude) ? c.globeExclude : []);
     const photos = [c.hero, ...(Array.isArray(c.images) ? c.images : [])]
       .filter((p) => p != null && p !== '' && !exclude.has(p));
-    const uniq = [...new Set(photos)];
+    let uniq = [...new Set(photos)];
+    if (rand && uniq.length > 1) uniq = [uniq[0], ...shuffled(uniq.slice(1))]; // hero first, rest random
     return { c, photos: uniq.length ? uniq : [null] }; // [null] = one placeholder leaf
   });
   // rounds = the most any campaign contributes, bounded by the per-campaign cap.
@@ -130,7 +140,7 @@ export function expandToLeaves(campaigns, cap = CAMPAIGN_CAP, perCampaignCap = G
       if (leaves.length >= max) break;
     }
   }
-  return leaves;
+  return rand ? shuffled(leaves) : leaves;
 }
 
 /**

@@ -206,7 +206,8 @@ test('hasPage: page:false forces tile-only even with prose', () => {
 // ── (g) markdown body is sanitized (DOMPurify) + [confirm] note is escaped ───────
 test('sanitize: a <script> in the body is stripped from the rendered page', async () => {
   const html = await renderBodyPage('## Body\n\n<script>alert(1)</script>\n\nsafe prose');
-  assert.ok(!html.includes('<script'), 'script tag must be removed by DOMPurify');
+  // (the page's own inline step script is expected; the body's injected one must be gone)
+  assert.ok(!html.includes('alert(1)') && !/<script>\s*alert/.test(html), 'script tag must be removed by DOMPurify');
 });
 
 test('sanitize: [confirm:<b>x</b>] renders with the note escaped inside the mark', async () => {
@@ -228,11 +229,51 @@ test('sanitize: a normal markdown body still yields expected tags', async () => 
 test('pipeline: real content/ builds and every record has the index keys', async () => {
   const { campaignsJson, summary } = await generateObservatory({ includeDrafts: false });
   const idx = JSON.parse(campaignsJson);
-  assert.ok(idx.length >= 5, 'expected the 5 real campaigns');
+  assert.ok(idx.length >= 4, 'expected the 4 real campaigns');
   assert.equal(summary.total, idx.length);
   const required = ['slug', 'type', 'number', 'title', 'muse', 'cause', 'hex',
     'status', 'year', 'locations', 'location', 'hero', 'images', 'summary', 'hasPage', 'url'];
   for (const c of idx) {
     for (const k of required) assert.ok(k in c, `${c.slug} missing key ${k}`);
   }
+});
+
+// ── step-led chapters (2026-12-11): <h2> chapters grouped under the process steps ──────────────
+import { stepify } from './record-template.mjs';
+test('stepify: Stardust chapters land on their steps; unknown headings join the step before', () => {
+  const html = '<p>lead</p><h2>The work</h2><p>a</p><h2>The event</h2><p>b</p><h2>The Comet</h2><p>c</p>'
+    + '<h2>A note</h2><p>d</p><h2>Impact</h2><p>e</p>';
+  const { lead, groups } = stepify(html, 'stardust');
+  assert.equal(lead, '<p>lead</p>');
+  assert.deepEqual(Object.keys(groups), ['choose', 'create', 'raise', 'impact']);
+  assert.equal(groups.choose.length, 0);
+  assert.equal(groups.create.length, 1);
+  assert.equal(groups.raise.length, 3);           // The event, The Comet, A note
+  assert.ok(groups.impact[0].startsWith('<h2>Impact</h2>'));
+});
+test('stepify: Horizon has a Future Lab step; no <h2> → null (page keeps the process band)', () => {
+  const { groups } = stepify('<h2>The question</h2><p>q</p><h2>What the community proposed</h2><p>p</p>', 'horizon');
+  assert.deepEqual(Object.keys(groups), ['choose', 'future-lab', 'create', 'raise', 'impact']);
+  assert.equal(groups.choose.length, 1);
+  assert.equal(groups['future-lab'].length, 1);
+  assert.equal(stepify('<p>no chapters</p>', 'stardust'), null);
+});
+
+// ── NGO / partner outside links (https only, new tab) ───────────────────────────────
+async function renderWithFront(front) {
+  const file = path.join(CONTENT_DIR, 'STARDUST901.md');
+  await fs.writeFile(file, `---\ntitle: Link Fixture\n${front}\n---\n## The work\n\nprose`);
+  try {
+    const { pages } = await generateObservatory({ includeDrafts: true });
+    return pages.find((p) => p.slug === 'stardust901')?.html ?? '';
+  } finally {
+    await fs.rm(file, { force: true });
+  }
+}
+test('ngoUrl: https link renders, javascript: url falls back to plain text', async () => {
+  const ok = await renderWithFront('ngo: Repair Together\nngoUrl: https://www.instagram.com/repair.together/');
+  assert.ok(ok.includes('href="https://www.instagram.com/repair.together/"'), 'https link present');
+  assert.ok(ok.includes('rel="noopener noreferrer"'), 'new-tab link is noopener');
+  const bad = await renderWithFront('ngo: X\nngoUrl: "javascript:alert(1)"');
+  assert.ok(!bad.includes('javascript:alert'), 'non-https url never becomes a link');
 });

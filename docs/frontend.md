@@ -35,15 +35,31 @@ The full-screen intro overlay was retired on 2026-12-05 (decision UX-3). The glo
 once, with `#observatory-caption` (`.globe-caption`, `hidden` + `aria-hidden` in `index.html`): a
 Space Mono label "Muse Archive", one Canela line ("Every campaign cocoex has set in motion."), and a
 Space Mono hint ("Drag to turn · tap/click a disc to open", switched by `(hover: hover)`). It sits
-bottom-left on desktop and centred just above the Filter/List pill row on mobile (≤767px), with a
+top centre on desktop, level with the cocoex wordmark (UX-8), and centred just above the Filter/List pill row on mobile (≤767px), with a
 soft dark text-shadow instead of a box so drifting discs can't swallow it.
 
 `initCaption()` (`observatory.js`) is called in `maybeInitGlobe()` after the
 `prefersReduced || !canWebGL2` return, so list-only visitors never see it (the list is the
 accessible view; A-4). It fades on the first `pointerdown` / `wheel` / `keydown` and is skipped
-(and the hash dropped) when arriving via "← Archive" (`#archive`). The globe's scroll-lock is now
+(and the hash dropped) when arriving via the record pages' "←" back link (`#archive`). It shows **once per browser session** (`sessionStorage` `muse-caption-seen`, Memo 2026-12-10): a refresh skips it, a new browser session shows it again. The globe's scroll-lock is now
 unconditional. Space Mono is self-hosted (`public/assets/fonts/SpaceMono-Regular.woff`, Latin
 subset, OFL licence alongside), never Google Fonts.
+
+**The halo (UX-15, 2026-12-12).** Behind the starfield sits an eclipse glow on the globe's outline:
+`#observatory-dust`, a 2D canvas drawn by `halo-dust.js` (a soft radial glow plus a light seeded white dust,
+denser at the rim and clumped around the circle). Its radius is the same `--halo-r` the old CSS ring
+used (sphere radius × `HALO_FIT`; × 0.85 below 768px so the rim shows on phones); it turns with the globe's sideways spin and redraws only when the
+radius or turn changes. `HALO_STYLE = 'classic'` in `observatory.js` restores the CSS ring
+(`#observatory-halo`, hidden by `body.halo-dust` otherwise).
+
+**Idle swipe hint (UX-14, 2026-12-12).** For visitors who look but don't drag: after 4 s with no
+interaction a white disc (`#observatory-swipe-hint`, 36px at 0.55, aria-hidden) swipes on a rising
+diagonal (15°, lower left to upper right) with a 130px trail as wide as the disc that fades in gradually, in the lower third above the pills (69% of the
+height on mobile, 83% on desktop: the gap under the focused disc). It repeats every 8 s, at most 3 times, and the first press,
+wheel or key anywhere removes it for good. The globe doesn't move with it. `initSwipeHint()`
+(`observatory.js`, called just before `initCaption()`) waits while the tab is hidden or the List,
+an open disc or the filter panel is showing, and skips `#archive` arrivals; reduced-motion and
+no-WebGL visitors never reach it (list-only).
 
 ## How the globe actually works
 
@@ -109,7 +125,9 @@ analogue of `build.test.mjs`). Three exports:
   same `(campaigns, seed)` → same subset/order. Non-mutating. The seed comes from
   `makeSeed()` — a **module-cached** random int, **fresh each page load** but stable within a
   load (so "clear filter" returns the same landing; back-forward cache keeps the globe on Back).
-  Every refresh re-rolls it → a different landing (decision G-G, amends G-B).
+  Every refresh re-rolls it → a different landing (decision G-G, amends G-B). The same seed also
+  drives `expandToLeaves(…, seed)`: which photos each campaign contributes (hero always in) and the
+  leaf order, so each load looks visibly different (UX-13).
 - `filterCampaigns(campaigns, { muse, type, geo, status })` — ANDed facets, returns the
   **true** match (uncapped; caller caps). muse/type/status are exact case-insensitive;
   geo is a case-insensitive **regex** over all geo fields (`geoFields()` collects
@@ -136,7 +154,20 @@ The rail composition (S-3) was reworked — Filter + List pills, gesture-only zo
 `renderList()` (`observatory.js`) runs **unconditionally** on boot and emits real semantic
 markup: `<a href="/slug/">` for page-worthy campaigns, `<div>` for drafts. It is
 keyboard-reachable, screen-reader-sane, and re-rendered with the filtered set so it
-mirrors the globe.
+mirrors the globe. It lists **every real campaign, closed included** (only globe filler tiles
+are left out), in one list ordered upcoming → ongoing → closed (closed newest first), with the
+status in each row's eyebrow; rows past `LIST_VISIBLE` (5) sit behind "View more". The
+"Muses without a campaign yet" invite section follows it (decisions UX-4, 2026-12-07).
+The list header is the Muse logo (`muse-logo-web.webp`, `alt="Muse"`) inline before a small Canela
+"Archive", a count line (`N campaigns · Stardust and Horizon`, filled from the full archive in
+`boot()`) and the spectrum beam as a full-width rule (V-14 → V-18, 2026-12-11).
+Rows hover with a **heat** effect (V-15 → V-17, decisions 2026-12-11): `initRowHeat()` warms a row
+under a resting cursor; a faint pre-blurred copy of the campaign hero (`thumb/hero-blur.webp`,
+loaded on first hover) and a light muse glow spread from the cursor behind dark text. Keyboard
+focus shows the inverse back face (`rowFaces()`) at once; touch / reduced motion get a plain fade.
+Secondary row text is `rgba(0,0,0,0.7)` for AA contrast (A11Y-3).
+On the globe the list is clipped for screen readers, but keyboard focus entering it (Tab past the
+pills) calls `setListView(true)` so the focused row is visible (audit A1, 2026-12-11).
 
 The `.filter-wrap` rail now holds **two always-visible pills — Filter and List**
 (`#observatory-view-toggle`). The List pill flips the page between the WebGL globe and the
@@ -162,11 +193,10 @@ the experience and the rail is naturally absent (`maybeInitGlobe`).
    the draggable zoom slider was retired (it duplicated the gestures and cluttered the rail).
 4. **Full-page navigation tears state.** Record pages are separate static HTML — a comet-style
    **two-column editorial** (header: muse crest · eyebrow band · big uppercase title · muse rule;
-   then a centred lede; then the facts block (Muse glass: filled with the Muse colour, grain + sheen, text flipped per Muse for contrast, one entry per line, V-12), centred; then the **process band**, a full-bleed loop of
-   the hand-drawn cocoex.xyz process icons with number, step and one line, V-11), a **full-bleed hero band** with
-   per-campaign `heroFocus` crop + scroll parallax, the swipeable photo slideshow, and the cocoex
+   then a centred lede; then the facts card (Muse colour + grain, flat, text flipped per Muse for contrast, V-12), a `<details>` that starts closed as a one-line pill and glides open into a two-column grid (UX-11/12; NGO/partner link to Instagram, UX-9), centred; then a **full-bleed hero band** with
+   per-campaign `heroFocus` crop + scroll parallax, the body as **step-led chapters** (UX-7: the process-step icons are the tabs, chapters grouped under their step by `stepify()`; replaces the separate process band), the swipeable photo slideshow (dots are a `role="group"` with `aria-current`), and the cocoex.xyz-matched (V-16)
    footer (V-9/V-10b; small inlined scripts drive the slideshow + parallax). Its top-left back
-   control reads **"← Archive"** (the beam pill), matching the public name. Clicking "Explore" is a
+   control is an **arrow-only "←"** beam pill (`aria-label="Back to the Muse Archive"`; Memo, 2026-12-10). Clicking "Explore" is a
    real navigation, and returning re-boots the page (**fresh** random sample now — G-G, globe reset,
    list re-render). Acceptable for now (no SPA router by design), but worth noting.
 

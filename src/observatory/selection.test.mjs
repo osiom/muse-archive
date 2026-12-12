@@ -346,3 +346,19 @@ test('arrange: empty pool → [], single-photo pool fills without throwing', () 
   const one = arrangeOnGraph([{ slug: 'x', url: '/x/', hero: '/x/0' }], adj, count);
   assert.equal(one.length, count);
 });
+
+// ── expandToLeaves: per-load seed varies the globe (Memo, 2026-12-12) ────────────────────
+test('expandToLeaves: a seed keeps the hero, varies the photo pick + order; no seed = stable', () => {
+  const c = { slug: 'a', url: '/a/', hero: 'h.jpg', images: Array.from({ length: 20 }, (_, i) => `${i}.jpg`) };
+  const d = { slug: 'b', url: '/b/', hero: 'g.jpg', images: Array.from({ length: 20 }, (_, i) => `b${i}.jpg`) };
+  const plain1 = expandToLeaves([c, d]).map((l) => l.hero).join();
+  const plain2 = expandToLeaves([c, d]).map((l) => l.hero).join();
+  assert.equal(plain1, plain2, 'no seed → deterministic');
+  const keys = [1, 2, 3, 4, 5].map((s) => expandToLeaves([c, d], 42, 8, s).map((l) => l.hero).join());
+  assert.ok(new Set(keys).size > 1, 'different seeds give different globes');
+  for (const s of [1, 2, 3]) {
+    const heroes = expandToLeaves([c, d], 42, 8, s).map((l) => l.hero);
+    assert.ok(heroes.includes('h.jpg') && heroes.includes('g.jpg'), 'each campaign keeps its hero');
+    assert.equal(heroes.length, 16, 'same leaf count');
+  }
+});
