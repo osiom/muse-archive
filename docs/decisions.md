@@ -50,6 +50,31 @@ Branch `content/bruni-gap-2026-12`, uncommitted. Memo picked these from the audi
   it, `min(.05, v × 5)` in `globe-shaders.js`, fed by `stretchVelocity` in `globe.js`, an eased copy
   of the speed (0.15 per 60 fps frame). Idle detection still uses the raw speed. M3 (snap that
   speeds up as it lands) and M4 (pills/logo end a drag) stay open.
+- **List: what Stardust and Horizon are, said once at the top** (Memo). The two-sentence
+  description (`CTA_BODY`) moved from the "Muses without a campaign yet" section up under the count
+  line (`.observatory-list-about`), where Stardust and Horizon are first named. The dormant-muse
+  rows drop "· No campaign yet" from each eyebrow (the section title says it) and "Start →" for the
+  same bare "→" as the campaign rows; each mailto link's `aria-label` now says "start a campaign by
+  email", since the row text no longer does.
+  Its header is now built like the Archive header one step down (Memo: the lone line looked like
+  something was missing, the title read bigger than "Archive"): title 20–24px (Archive 26–32px), the
+  line "Pick a muse to start your campaign." (`INVITE_SUB`), then a full-width ink rule; the old
+  border above the section is gone.
+- **V-19 · Control pills are the dark twin of the cocoex.xyz comet toggle** (Memo, supersedes
+  V-13's black glass). Same build as `comet.css .comet-pill` (1px rim, racing muse-spectrum line,
+  spectrum drifting behind a frost, Canela capitals, sliding thumb), with a near-black frost and
+  an off-white thumb. The List button became a real **Globe | List** toggle (Memo picked it over
+  two single pills); Filter is one pill in the same skin that fills off-white with a count while a
+  filter is on.
+  Proportion (Memo: "too chunky"): 38px tall like the cocoex.xyz toggle's long, low ~5:1 (the
+  toggle measures 190×38, cocoex.xyz 330×65); the chips stay 36px for tapping.
+- **V-20 · The filter is a chip rail, not a card** (Memo picked B of three sketches: A glass card,
+  B chip rail, C bottom sheet). The off-white card read as the one bright box on the black globe.
+  Now two rows of dark chips above the pills, sideways-swipeable, with per-option counts (fading
+  at 0), a live "n of 4 · Clear" line, and new Year + Country facets replacing the Place text box
+  (four campaigns didn't need typing). Chips are 36px tall (audit: 21–22px before).
+- **List subtitle without a count** (Memo): "4 campaigns · Stardust and Horizon" → "Stardust and
+  Horizon"; the number isn't needed. Static in `index.html`, no longer set by JS.
 - **Docs:** `ngoUrl:` / `partnerUrl:` and `thumb/hero-blur.webp` documented in data-schema.md and
   TEMPLATE.md; stale "← Archive", "bottom-left", "Raise →", seed and `vite.config.js` comments fixed.
 

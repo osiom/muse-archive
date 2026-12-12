@@ -55,7 +55,7 @@ see the 2026-06-23 section in [decisions.md](decisions.md). What's still open:
   (Sound · Imprint · Press · Accessibility; spec in `~/Documents/Claude/Projects/cocoex/
   satellite-widget-implementation.md`) belongs on **cocoex.xyz**, not here. Reasons: it is a
   fixed, draggable overlay at `z-index: 9999` that would fight the globe's drag/pinch gestures
-  and sit on top of the Filter/List pill rail; and the archive already has its own controls.
+  and sit on top of the Filter + Globe | List rail; and the archive already has its own controls.
   The archive keeps a plain footer link back to cocoex.xyz instead. Revisit only if the two sites
   share one nav shell, or if the archive gains sound (e.g. a listening layer for La Luna).
 

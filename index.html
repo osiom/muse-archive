@@ -71,8 +71,8 @@
   <!-- The globe (decorative; the accessible source of truth is the list below) -->
   <canvas id="observatory-globe" aria-hidden="true"></canvas>
 
-  <!-- Control rail — two ALWAYS-VISIBLE pills (Filter + List), no menu to open. Desktop: a
-       vertically-centred left rail (clears the cocoex wordmark); mobile: bottom-centred row.
+  <!-- Control rail — the Filter pill + the Globe | List toggle, bottom-centred (V-19). Was a
+       vertically-centred left rail on desktop until 2026-12-05.
        Hidden until .globe-active, so it's naturally absent in reduced-motion / no-WebGL2 mode
        (where the list IS the page). Zoom is gesture-only now (pinch + scroll), no slider. -->
   <div class="filter-wrap">
@@ -80,22 +80,24 @@
          The .filter-control wrapper is the panel's positioning anchor. Narrows the globe + list
          to the TRUE matching set (S-2). -->
     <div class="filter-control">
-      <button id="observatory-filter-toggle" class="filter-pill" type="button"
+      <button id="observatory-filter-toggle" class="filter-pill comet-pill-dark" type="button"
               aria-expanded="false" aria-controls="observatory-filter-panel" aria-label="Filter campaigns">
         <span class="pill-glass" aria-hidden="true"></span>
-        <span class="filter-pill-label">Filter</span>
+        <span class="filter-pill-label">Filter<span class="filter-pill-count"></span></span>
       </button>
       <div id="observatory-filter-panel" class="filter-panel" hidden>
         <!-- facet groups built by observatory.js from the live campaign set -->
       </div>
     </div>
 
-    <!-- Globe ↔ list view toggle (G-C): switch to the accessible list as a sighted peer. -->
-    <button id="observatory-view-toggle" class="view-pill" type="button"
-            aria-pressed="false" aria-label="Toggle list view">
+    <!-- Globe | List view toggle (G-C; restyled 2026-12-12 as the dark twin of the cocoex.xyz
+         Stardust | Horizon toggle): two options and a sliding thumb under the current view. -->
+    <div id="observatory-view-toggle" class="view-toggle comet-pill-dark" role="group" aria-label="View">
       <span class="pill-glass" aria-hidden="true"></span>
-      <span class="view-pill-label">List</span>
-    </button>
+      <span class="view-thumb" aria-hidden="true"></span>
+      <button class="view-opt" type="button" data-view="globe" aria-pressed="true">Globe</button>
+      <button class="view-opt" type="button" data-view="list" aria-pressed="false">List</button>
+    </div>
   </div>
 
   <!-- Tile flip-card: tap a tile → it flips to its details (name + cause + description) -->
@@ -111,9 +113,11 @@
   <!-- Accessible / reduced-motion / no-WebGL2 fallback: the real campaign list -->
   <main id="observatory-list" class="observatory-list" aria-label="Campaign archive">
     <h1 class="observatory-list-title"><img class="observatory-list-logo" src="/assets/images/muse/muse-logo-web.webp" width="175" height="160" alt="Muse"> Archive</h1>
-    <!-- count line: observatory.js fills in the number once campaigns.json loads; this static
-         text stays if it can't load. -->
-    <p class="observatory-list-intro">The archive of cocoex's Stardust and Horizon campaigns.</p>
+    <!-- subtitle: no count (Memo 2026-12-12: "we don't need to number them") -->
+    <p class="observatory-list-intro">Stardust and Horizon</p>
+    <!-- What a Stardust and a Horizon are (Memo, 2026-12-12): moved up from the "Muses without a
+         campaign yet" section, since this header is where the two are first named. JS fills it. -->
+    <p class="observatory-list-about"></p>
     <span class="archive-beam" aria-hidden="true"></span>
     <ul class="observatory-list-items"><!-- built from campaigns.json by observatory.js --></ul>
 

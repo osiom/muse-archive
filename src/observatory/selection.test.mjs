@@ -15,6 +15,7 @@ import {
   CAMPAIGN_CAP,
   sample,
   filterCampaigns,
+  campaignCountries,
   applySparseGuard,
   expandToLeaves,
   arrangeOnGraph,
@@ -75,6 +76,25 @@ const FIXTURES = [
 ];
 
 const slugs = (arr) => arr.map((c) => c.slug);
+
+// ── filter rail facets: year + country (2026-12-12) ─────────────────────────────
+const PLACES = [
+  rec('p1', { year: 2026, locations: ['Silent Rixdorf, Berlin · Germany'] }),
+  rec('p2', { year: 2024, locations: ['Carezzano, Colli Tortonesi · Italy'] }),
+  rec('p3', { year: 2026, locations: ['Volpedo, Alessandria · Italy', 'Montacuto, Alessandria · Italy'] }),
+  rec('p4', { year: 2025, locations: ['Krefeld'] }),
+];
+test('countries: text after the last " · ", de-duplicated; none without the separator', () => {
+  assert.deepEqual(campaignCountries(PLACES[0]), ['Germany']);
+  assert.deepEqual(campaignCountries(PLACES[2]), ['Italy']);
+  assert.deepEqual(campaignCountries(PLACES[3]), []);
+});
+test('filter: year (number or string) and country, OR within, AND across', () => {
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: [2026] })), ['p1', 'p3']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: ['2024', '2025'] })), ['p2', 'p4']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { country: ['italy'] })), ['p2', 'p3']);
+  assert.deepEqual(slugs(filterCampaigns(PLACES, { year: [2026], country: ['Italy'] })), ['p3']);
+});
 
 // ── the pinned cap ────────────────────────────────────────────────────────────
 test('cap: CAMPAIGN_CAP is 42 (full icosahedron — muses left the globe)', () => {
