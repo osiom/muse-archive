@@ -1249,3 +1249,45 @@ body.flip-open .swipe-hint { display: none; }
   .globe-caption { transition: none; }
 }
 
+
+/* Legal links (§ 5 DDG / GDPR): the Impressum + privacy policy live on cocoex.xyz and cover
+   this site too. Fixed top-right, the corner nothing else uses (wordmark top-left/centre,
+   filter rail bottom-centre). Small print, but a 44px-tall target. */
+.observatory-legal {
+  position: fixed;
+  top: clamp(16px, 3vw, 28px);
+  right: clamp(16px, 3vw, 28px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -12px;   /* centre the 44px target on the wordmark's line */
+  font-family: var(--font-canela);
+  gap: 0.4em;
+  font-size: clamp(11px, 1.1vw, 13px);
+  color: rgba(255, 255, 255, 0.6);
+  text-shadow: 0 0 6px #000, 0 0 2px #000;   /* stays legible when a globe tile drifts under it */
+}
+.observatory-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.observatory-legal a:hover { color: #fff; }
+.observatory-legal a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; color: #fff; }
+@media (max-width: 767px) {
+  /* mobile: the wordmark is top-centre, so stack the two links in a narrow right column
+     (~55px) that clears it down to 320px screens. */
+  .observatory-legal {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    margin-top: -4px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .observatory-legal span { display: none; }
+  .observatory-legal a { min-height: 24px; }
+}

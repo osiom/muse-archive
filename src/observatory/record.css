@@ -801,3 +801,12 @@ mark.confirm {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Impressum / Datenschutz links in the legal small print (pages live on cocoex.xyz). */
+.record-footer .footer-legal-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.record-footer .footer-legal-link:hover { color: #fff; }
+.record-footer .footer-legal-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
